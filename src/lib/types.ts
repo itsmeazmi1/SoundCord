@@ -235,3 +235,17 @@ export interface AlbumTrackLeaderboardEntry {
   averageRating: number;
   ratingCount: number;
 }
+
+export interface ReviewerAccountSummary {
+  member: MemberSummary;
+  albumCount: number;
+  songCount: number;
+  totalReviews: number;
+  averageRating: number;
+  latestReviewAt: string;
+  recentArtworks: {
+    title: string;
+    artworkUrl: string;
+    itemType: ReviewItemType;
+  }[];
+}
