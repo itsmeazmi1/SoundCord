@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { enrichTrackChartArtwork } from "@/lib/catalogLookup";
 import { computeMusicTwin, computeServerInsights } from "@/lib/insights";
 import { PUBLIC_MEMBER_SELECT, toMemberSummary } from "@/lib/mappers";
 import { prisma } from "@/lib/prisma";
@@ -41,6 +42,13 @@ export async function GET(req: NextRequest) {
     monthYear,
     weekNumber
   );
+
+  if (insights.topTracksChart.length > 0) {
+    insights.topTracksChart = await enrichTrackChartArtwork(
+      insights.topTracksChart
+    );
+    insights.topTrack = insights.topTracksChart[0] ?? null;
+  }
 
   let twin = null;
   const memberA =

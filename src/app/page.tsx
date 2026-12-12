@@ -432,12 +432,23 @@ export default function ServerFeedPage() {
                     )}
                     Server #1 Track
                   </span>
-                  <p className="mt-1 truncate text-base font-extrabold text-white">
-                    {insights.topTrack?.title || "—"}
-                  </p>
-                  <p className="truncate text-[11px] text-zinc-400">
-                    {insights.topTrack?.artist || "—"}
-                  </p>
+                  <div className="mt-1.5 flex items-center gap-2.5">
+                    {insights.topTrack?.artworkUrl && (
+                      <img
+                        src={insights.topTrack.artworkUrl}
+                        alt={insights.topTrack.title}
+                        className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-white/15"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-base font-extrabold text-white">
+                        {insights.topTrack?.title || "—"}
+                      </p>
+                      <p className="truncate text-[11px] text-zinc-400">
+                        {insights.topTrack?.artist || "—"}
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="rounded-2xl border border-white/[0.07] bg-black/30 p-3.5">

@@ -23,6 +23,7 @@ export interface ScannedTrackResult {
   playCount?: number;
   resolvedTitle: string;
   resolvedArtist: string;
+  artworkUrl?: string;
   wasTruncated: boolean;
   matches: CatalogMatch[];
 }
@@ -205,12 +206,17 @@ export async function resolveTrackViaCatalog(
   const primaryArtist = artistParts[0] || "";
 
   if (!wasTruncated || (!cleanTitle && !primaryArtist)) {
+    const artworkUrl =
+      cleanTitle && primaryArtist
+        ? await lookupTrackArtworkUrl(cleanTitle, primaryArtist)
+        : undefined;
     return {
       rawTitle,
       rawArtist,
       playCount: input.playCount,
       resolvedTitle: cleanTitle || rawTitle,
       resolvedArtist: cleanArtistRaw || rawArtist,
+      artworkUrl,
       wasTruncated,
       matches: [],
     };
@@ -251,9 +257,67 @@ export async function resolveTrackViaCatalog(
     playCount: input.playCount,
     resolvedTitle: best ? best.title : rawTitle,
     resolvedArtist: best ? best.artist : cleanArtistRaw,
+    artworkUrl: upscaleItunesArtwork(best?.artworkUrl),
     wasTruncated,
     matches: top3,
   };
+}
+
+const trackArtworkCache = new Map<string, string | null>();
+
+function upscaleItunesArtwork(url?: string): string | undefined {
+  if (!url) return undefined;
+  return url.replace(/\/\d+x\d+bb\./, "/300x300bb.");
+}
+
+function stripParentheticalCredits(value: string): string {
+  return value.replace(/\s*\((?:feat\.?|ft\.?|with).*?\)/gi, "").trim();
+}
+
+export async function lookupTrackArtworkUrl(
+  title: string,
+  artist: string
+): Promise<string | undefined> {
+  const cleanTitle = stripParentheticalCredits(stripEllipsis(title));
+  const primaryArtist = (artist.split(/\s*(?:,|&|feat\.?|ft\.?|x)\s*/i)[0] || artist).trim();
+  if (!cleanTitle) return undefined;
+
+  const cacheKey = `${normalizeForMatch(cleanTitle)}::${normalizeForMatch(primaryArtist)}`;
+  if (trackArtworkCache.has(cacheKey)) {
+    return trackArtworkCache.get(cacheKey) || undefined;
+  }
+
+  const term = [cleanTitle, primaryArtist].filter(Boolean).join(" ");
+  const candidates = await queryItunesCatalog(term);
+  const scored = candidates
+    .filter((c) => Boolean(c.artworkUrl))
+    .map((c) => ({
+      ...c,
+      score: scoreMatch(c, cleanTitle, [primaryArtist].filter(Boolean)),
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  const best = scored[0];
+  const resolvedUrl =
+    best && best.score >= 55 ? upscaleItunesArtwork(best.artworkUrl) : undefined;
+
+  if (trackArtworkCache.size > 500) {
+    trackArtworkCache.clear();
+  }
+  trackArtworkCache.set(cacheKey, resolvedUrl ?? null);
+  return resolvedUrl;
+}
+
+export async function enrichTrackChartArtwork<
+  T extends { title: string; artist: string; artworkUrl?: string },
+>(tracks: T[]): Promise<T[]> {
+  return Promise.all(
+    tracks.map(async (track) => {
+      if (track.artworkUrl) return track;
+      const artworkUrl = await lookupTrackArtworkUrl(track.title, track.artist);
+      return artworkUrl ? { ...track, artworkUrl } : track;
+    })
+  );
 }
 
 export async function resolveScannedTracks(

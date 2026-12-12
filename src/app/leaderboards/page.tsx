@@ -371,16 +371,25 @@ export default function LeaderboardsPage() {
                         )}
                       </div>
                       {insights.topTrack ? (
-                        <div className="mt-3">
-                          <p className="truncate text-lg font-black text-white">
-                            {insights.topTrack.title}
-                          </p>
-                          <p className="truncate text-xs text-zinc-400">
-                            {insights.topTrack.artist} •{" "}
-                            <span className="font-telemetry text-pink-300">
-                              {insights.topTrack.score.toLocaleString()} plays
-                            </span>
-                          </p>
+                        <div className="mt-3 flex items-center gap-3">
+                          {insights.topTrack.artworkUrl && (
+                            <img
+                              src={insights.topTrack.artworkUrl}
+                              alt={insights.topTrack.title}
+                              className="h-11 w-11 shrink-0 rounded-xl object-cover ring-1 ring-white/15"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate text-lg font-black text-white">
+                              {insights.topTrack.title}
+                            </p>
+                            <p className="truncate text-xs text-zinc-400">
+                              {insights.topTrack.artist} •{" "}
+                              <span className="font-telemetry text-pink-300">
+                                {insights.topTrack.score.toLocaleString()} plays
+                              </span>
+                            </p>
+                          </div>
                         </div>
                       ) : (
                         <p className="mt-3 text-sm text-zinc-500">No track data yet</p>
