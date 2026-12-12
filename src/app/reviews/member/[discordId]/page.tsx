@@ -40,6 +40,9 @@ export default function MemberReviewsPage({
   const [expandedItemIds, setExpandedItemIds] = useState<
     Record<string, boolean>
   >({});
+  const [expandedCommentIds, setExpandedCommentIds] = useState<
+    Record<string, boolean>
+  >({});
 
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingReview, setEditingReview] = useState<ReviewDTO | null>(null);
@@ -364,12 +367,38 @@ export default function MemberReviewsPage({
                         </div>
 
                         {item.comment && (
-                          <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-[#CBD5E1]/90">
-                            {item.comment}
-                          </p>
+                          <div className="mt-2.5">
+                            <p
+                              className={`text-xs leading-relaxed text-[#CBD5E1]/90 ${
+                                expandedCommentIds[item.id] ? "" : "line-clamp-2"
+                              }`}
+                            >
+                              {item.comment}
+                            </p>
+                            {item.comment.length > 90 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedCommentIds((prev) => ({
+                                    ...prev,
+                                    [item.id]: !prev[item.id],
+                                  }))
+                                }
+                                className="mt-1 text-[11px] font-semibold text-[#A5B4FC]/80 hover:text-[#38BDF8]"
+                              >
+                                {expandedCommentIds[item.id]
+                                  ? "Show less"
+                                  : "Read full remark"}
+                              </button>
+                            )}
+                          </div>
                         )}
 
-                        {item.trackRatings.length > 0 && (
+                        {item.trackRatings.length > 0 && (() => {
+                          const remarkCount = item.trackRatings.filter(
+                            (tr) => Boolean(tr.note?.trim())
+                          ).length;
+                          return (
                           <div className="mt-2.5 border-t border-violet-500/[0.1] pt-2">
                             <button
                               type="button"
@@ -386,6 +415,11 @@ export default function MemberReviewsPage({
                                 {item.trackRatings.length === 1
                                   ? "song scored"
                                   : "songs scored"}
+                                {remarkCount > 0
+                                  ? ` • ${remarkCount} ${
+                                      remarkCount === 1 ? "remark" : "remarks"
+                                    }`
+                                  : ""}
                               </span>
                             </button>
 
@@ -394,47 +428,55 @@ export default function MemberReviewsPage({
                                 {item.trackRatings.map((tr) => (
                                   <div
                                     key={tr.id}
-                                    className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px]"
+                                    className="px-3 py-1.5 text-[11px]"
                                   >
-                                    <div className="min-w-0 truncate">
-                                      <span className="font-telemetry mr-1.5 text-[#A5B4FC]/60">
-                                        {String(tr.trackNumber).padStart(
-                                          2,
-                                          "0"
-                                        )}
-                                      </span>
-                                      <Link
-                                        href={`/reviews/song/${encodeURIComponent(
-                                          tr.trackId
-                                        )}`}
-                                        className="font-semibold text-[#F8FAFC] hover:text-[#38BDF8]"
-                                      >
-                                        {tr.trackTitle}
-                                      </Link>
-                                    </div>
-
-                                    <div className="flex shrink-0 items-center gap-1.5">
-                                      {isOwner && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleEditReview(item)}
-                                          title={`Edit ${tr.trackTitle} score`}
-                                          aria-label={`Edit ${tr.trackTitle}`}
-                                          className="rounded p-0.5 text-[#A5B4FC]/60 transition hover:bg-violet-500/15 hover:text-white"
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="min-w-0 truncate">
+                                        <span className="font-telemetry mr-1.5 text-[#A5B4FC]/60">
+                                          {String(tr.trackNumber).padStart(
+                                            2,
+                                            "0"
+                                          )}
+                                        </span>
+                                        <Link
+                                          href={`/reviews/song/${encodeURIComponent(
+                                            tr.trackId
+                                          )}`}
+                                          className="font-semibold text-[#F8FAFC] hover:text-[#38BDF8]"
                                         >
-                                          <Pencil className="h-3 w-3" />
-                                        </button>
-                                      )}
-                                      <span className="font-telemetry font-bold text-[#38BDF8]">
-                                        {tr.rating.toFixed(1)}
-                                      </span>
+                                          {tr.trackTitle}
+                                        </Link>
+                                      </div>
+
+                                      <div className="flex shrink-0 items-center gap-1.5">
+                                        {isOwner && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleEditReview(item)}
+                                            title={`Edit ${tr.trackTitle} score`}
+                                            aria-label={`Edit ${tr.trackTitle}`}
+                                            className="rounded p-0.5 text-[#A5B4FC]/60 transition hover:bg-violet-500/15 hover:text-white"
+                                          >
+                                            <Pencil className="h-3 w-3" />
+                                          </button>
+                                        )}
+                                        <span className="font-telemetry font-bold text-[#38BDF8]">
+                                          {tr.rating.toFixed(1)}
+                                        </span>
+                                      </div>
                                     </div>
+                                    {tr.note && (
+                                      <p className="mt-0.5 pl-5 text-[11px] leading-snug text-[#CBD5E1]/75">
+                                        {tr.note}
+                                      </p>
+                                    )}
                                   </div>
                                 ))}
                               </div>
                             )}
                           </div>
-                        )}
+                          );
+                        })()}
                       </article>
                     );
                   })}
