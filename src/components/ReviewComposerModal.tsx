@@ -29,6 +29,9 @@ interface AlbumSearchItem {
   title: string;
   artist: string;
   artworkUrl?: string;
+  trackCount?: number;
+  releaseYear?: string;
+  matchedTrack?: string;
 }
 
 interface AlbumTrackDraft {
@@ -192,8 +195,9 @@ export function ReviewComposerModal({
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
+        const entityQuery = itemType === "album" ? "release" : "song";
         const res = await fetch(
-          `/api/catalog-search?entity=${itemType === "album" ? "album" : "song"}&limit=8&term=${encodeURIComponent(
+          `/api/catalog-search?entity=${entityQuery}&limit=60&term=${encodeURIComponent(
             q
           )}`
         );
@@ -388,44 +392,61 @@ export function ReviewComposerModal({
               </div>
 
               {itemType === "album" && albumResults.length > 0 && (
-                <div className="max-h-64 space-y-1.5 overflow-y-auto rounded-2xl border border-violet-500/20 bg-[#090914]/90 p-2">
-                  {albumResults.map((al) => (
-                    <button
-                      key={al.itunesId}
-                      type="button"
-                      onClick={() => {
-                        setSelected({
-                          itemType: "album",
-                          itunesId: al.itunesId,
-                          title: al.title,
-                          artist: al.artist,
-                          artworkUrl: al.artworkUrl || "",
-                        });
-                        setAlbumResults([]);
-                        loadAlbumTracklist(al.itunesId);
-                      }}
-                      className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-violet-500/15"
-                    >
-                      {al.artworkUrl && (
-                        <img
-                          src={al.artworkUrl}
-                          alt={al.title}
-                          className="h-11 w-11 rounded-lg object-cover ring-1 ring-white/15"
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-[#F8FAFC]">
-                          {al.title}
-                        </p>
-                        <p className="truncate text-xs text-[#CBD5E1]">
-                          {al.artist}
-                        </p>
-                      </div>
-                      <span className="rounded-lg bg-violet-500/20 px-2.5 py-1 text-[11px] font-bold text-[#A5B4FC]">
-                        Select
-                      </span>
-                    </button>
-                  ))}
+                <div className="space-y-1.5 rounded-2xl border border-violet-500/20 bg-[#090914]/90 p-2">
+                  <div className="flex items-center justify-between px-2 pt-1 text-[11px] font-semibold text-[#A5B4FC]/80">
+                    <span>{albumResults.length} releases found</span>
+                    <span>Scroll to see full discography</span>
+                  </div>
+                  <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
+                    {albumResults.map((al) => (
+                      <button
+                        key={al.itunesId}
+                        type="button"
+                        onClick={() => {
+                          setSelected({
+                            itemType: "album",
+                            itunesId: al.itunesId,
+                            title: al.title,
+                            artist: al.artist,
+                            artworkUrl: al.artworkUrl || "",
+                          });
+                          setAlbumResults([]);
+                          loadAlbumTracklist(al.itunesId);
+                        }}
+                        className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-violet-500/15"
+                      >
+                        {al.artworkUrl && (
+                          <img
+                            src={al.artworkUrl}
+                            alt={al.title}
+                            className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-white/15"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-[#F8FAFC]">
+                            {al.title}
+                          </p>
+                          <p className="truncate text-xs text-[#CBD5E1]">
+                            {al.artist}
+                            {al.releaseYear ? ` • ${al.releaseYear}` : ""}
+                            {al.trackCount
+                              ? ` • ${al.trackCount} ${
+                                  al.trackCount === 1 ? "track" : "tracks"
+                                }`
+                              : ""}
+                          </p>
+                          {al.matchedTrack && (
+                            <p className="truncate text-[11px] font-medium text-[#38BDF8]">
+                              Includes &ldquo;{al.matchedTrack}&rdquo;
+                            </p>
+                          )}
+                        </div>
+                        <span className="shrink-0 rounded-lg bg-violet-500/20 px-2.5 py-1 text-[11px] font-bold text-[#A5B4FC]">
+                          Select
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
