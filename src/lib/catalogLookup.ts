@@ -274,6 +274,52 @@ function stripParentheticalCredits(value: string): string {
   return value.replace(/\s*\((?:feat\.?|ft\.?|with).*?\)/gi, "").trim();
 }
 
+interface DeezerTrackItem {
+  title?: string;
+  artist?: { name?: string };
+  album?: { title?: string; cover_medium?: string; cover_big?: string };
+}
+
+async function queryDeezerCatalog(term: string): Promise<CatalogMatch[]> {
+  try {
+    const url = `https://api.deezer.com/search?q=${encodeURIComponent(
+      term
+    )}&limit=6`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { data?: DeezerTrackItem[] };
+    return (data.data ?? [])
+      .filter((r) => r.title && r.artist?.name)
+      .map((r) => ({
+        title: r.title!.trim(),
+        artist: r.artist!.name!.trim(),
+        album: r.album?.title?.trim(),
+        artworkUrl: r.album?.cover_big || r.album?.cover_medium,
+        source: "itunes" as const,
+        score: 0,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function pickBestArtworkMatch(
+  candidates: CatalogMatch[],
+  cleanTitle: string,
+  primaryArtist: string
+): string | undefined {
+  const scored = candidates
+    .filter((c) => Boolean(c.artworkUrl))
+    .map((c) => ({
+      ...c,
+      score: scoreMatch(c, cleanTitle, [primaryArtist].filter(Boolean)),
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  const best = scored[0];
+  return best && best.score >= 55 ? best.artworkUrl : undefined;
+}
+
 export async function lookupTrackArtworkUrl(
   title: string,
   artist: string
@@ -288,18 +334,19 @@ export async function lookupTrackArtworkUrl(
   }
 
   const term = [cleanTitle, primaryArtist].filter(Boolean).join(" ");
-  const candidates = await queryItunesCatalog(term);
-  const scored = candidates
-    .filter((c) => Boolean(c.artworkUrl))
-    .map((c) => ({
-      ...c,
-      score: scoreMatch(c, cleanTitle, [primaryArtist].filter(Boolean)),
-    }))
-    .sort((a, b) => b.score - a.score);
+  const itunesCandidates = await queryItunesCatalog(term);
+  let resolvedUrl = upscaleItunesArtwork(
+    pickBestArtworkMatch(itunesCandidates, cleanTitle, primaryArtist)
+  );
 
-  const best = scored[0];
-  const resolvedUrl =
-    best && best.score >= 55 ? upscaleItunesArtwork(best.artworkUrl) : undefined;
+  if (!resolvedUrl) {
+    const deezerCandidates = await queryDeezerCatalog(term);
+    resolvedUrl = pickBestArtworkMatch(
+      deezerCandidates,
+      cleanTitle,
+      primaryArtist
+    );
+  }
 
   if (trackArtworkCache.size > 500) {
     trackArtworkCache.clear();
