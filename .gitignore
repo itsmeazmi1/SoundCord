@@ -1,0 +1,29 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js
+/.next/
+/out/
+
+# Local SQLite database & user uploads
+/prisma/dev.db
+/prisma/dev.db-journal
+/prisma/dev.db-wal
+/prisma/dev.db-shm
+/public/uploads/*
+!/public/uploads/.gitkeep
+
+# Environment secrets (NEVER commit!)
+.env
+.env*.local
+
+# Debug & OS files
+npm-debug.log*
+yarn-debug.log*
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+next-env.d.ts
+*.traineddata
