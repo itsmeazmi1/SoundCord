@@ -32,6 +32,24 @@ interface ReleaseResultItem {
   matchedTrack?: string;
 }
 
+interface ArtistMatchItem {
+  artistId: string;
+  name: string;
+  genre?: string;
+  imageUrl?: string;
+}
+
+interface ArtistSongItem {
+  itunesId: string;
+  title: string;
+  artist: string;
+  collectionId: string;
+  album: string;
+  artworkUrl?: string;
+  previewUrl?: string | null;
+  releaseYear?: string;
+}
+
 function upscaleArtwork(url?: string): string | undefined {
   if (!url) return undefined;
   return url.replace(/\/\d+x\d+bb\./, "/300x300bb.");
@@ -43,7 +61,7 @@ function normText(s: string): string {
 
 async function fetchJsonSafe(
   url: string,
-  timeoutMs = 4500
+  timeoutMs = 5000
 ): Promise<ItunesSearchResult[]> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
@@ -92,14 +110,77 @@ function toReleaseItem(
   };
 }
 
+async function lookupArtistCatalog(artistId: string) {
+  const encodedId = encodeURIComponent(artistId);
+  const [albumLookupRaw, songLookupRaw] = await Promise.all([
+    fetchJsonSafe(
+      `https://itunes.apple.com/lookup?id=${encodedId}&entity=album&limit=200`,
+      6000
+    ),
+    fetchJsonSafe(
+      `https://itunes.apple.com/lookup?id=${encodedId}&entity=song&limit=200`,
+      6000
+    ),
+  ]);
+
+  const artistRow =
+    albumLookupRaw.find((r) => r.wrapperType === "artist") ??
+    songLookupRaw.find((r) => r.wrapperType === "artist");
+
+  const rawReleases = albumLookupRaw
+    .filter((r) => r.wrapperType === "collection" && r.collectionName)
+    .sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""));
+
+  const releaseMap = new Map<string, ReleaseResultItem>();
+  for (const r of rawReleases) {
+    const item = toReleaseItem(r);
+    if (item && !releaseMap.has(item.itunesId)) {
+      releaseMap.set(item.itunesId, item);
+    }
+  }
+  const releases = Array.from(releaseMap.values());
+
+  const songMap = new Map<string, ArtistSongItem>();
+  for (const r of songLookupRaw) {
+    if (r.wrapperType !== "track" || !r.trackName || !r.trackId) continue;
+    const id = String(r.trackId);
+    if (songMap.has(id)) continue;
+    songMap.set(id, {
+      itunesId: id,
+      title: r.trackName.trim(),
+      artist: (r.artistName || artistRow?.artistName || "").trim(),
+      collectionId: String(r.collectionId ?? ""),
+      album: (r.collectionName || "").trim(),
+      artworkUrl: upscaleArtwork(r.artworkUrl100 || r.artworkUrl60),
+      previewUrl: r.previewUrl || null,
+      releaseYear: r.releaseDate ? r.releaseDate.slice(0, 4) : undefined,
+    });
+  }
+  const songs = Array.from(songMap.values());
+
+  return {
+    artist: {
+      artistId: String(artistRow?.artistId ?? artistId),
+      name:
+        artistRow?.artistName?.trim() ||
+        releases[0]?.artist ||
+        songs[0]?.artist ||
+        "Artist",
+      genre: artistRow?.primaryGenreName || releases[0]?.genre,
+      imageUrl: releases[0]?.artworkUrl || songs[0]?.artworkUrl,
+    },
+    releases,
+    songs,
+  };
+}
+
 async function searchFullReleases(
   term: string,
   limit: number
-): Promise<ReleaseResultItem[]> {
+): Promise<{ results: ReleaseResultItem[]; artists: ArtistMatchItem[] }> {
   const encoded = encodeURIComponent(term);
   const normQuery = normText(term);
 
-  // Run album search, song search, and artist search in parallel so both full discographies and deep-cut tracks resolve
   const [albumRaw, songRaw, artistRaw] = await Promise.all([
     fetchJsonSafe(
       `https://itunes.apple.com/search?term=${encoded}&entity=album&limit=50`,
@@ -115,7 +196,6 @@ async function searchFullReleases(
     ),
   ]);
 
-  // Identify if query matches a specific artist cleanly -> pull their entire official discography
   const exactArtist = artistRaw.find(
     (a) => a.artistId && a.artistName && normText(a.artistName) === normQuery
   );
@@ -129,7 +209,6 @@ async function searchFullReleases(
         normText(a.artistName).startsWith(normQuery)
     );
 
-  // Also check if album/song results overwhelmingly point to one artist matching query
   let targetArtistId = fallbackArtist?.artistId;
   if (!targetArtistId && normQuery.length >= 3) {
     const artistHit = albumRaw.find(
@@ -146,6 +225,44 @@ async function searchFullReleases(
         )
       ).filter((r) => r.wrapperType === "collection" && r.collectionName)
     : [];
+
+  // Build deduplicated matching Artists list with artwork derived from already-fetched releases or quick fallback
+  const artworkByArtistId = new Map<string, string>();
+  for (const r of [...artistDiscographyRaw, ...albumRaw, ...songRaw]) {
+    if (r.artistId && (r.artworkUrl100 || r.artworkUrl60)) {
+      const aid = String(r.artistId);
+      if (!artworkByArtistId.has(aid)) {
+        const up = upscaleArtwork(r.artworkUrl100 || r.artworkUrl60);
+        if (up) artworkByArtistId.set(aid, up);
+      }
+    }
+  }
+
+  const uniqueArtists: ItunesSearchResult[] = [];
+  const seenArtistIds = new Set<string>();
+  for (const a of artistRaw) {
+    if (!a.artistId || !a.artistName) continue;
+    const aid = String(a.artistId);
+    if (seenArtistIds.has(aid)) continue;
+    seenArtistIds.add(aid);
+    uniqueArtists.push(a);
+    if (uniqueArtists.length >= 4) break;
+  }
+
+  const artists: ArtistMatchItem[] = await Promise.all(
+    uniqueArtists.map(async (a) => {
+      const aid = String(a.artistId!);
+      const name = a.artistName!.trim();
+      const imageUrl =
+        artworkByArtistId.get(aid) ?? (await fetchArtistImage(name));
+      return {
+        artistId: aid,
+        name,
+        genre: a.primaryGenreName,
+        imageUrl,
+      };
+    })
+  );
 
   const merged = new Map<string, ReleaseResultItem>();
 
@@ -166,7 +283,6 @@ async function searchFullReleases(
     });
   };
 
-  // Sort artist discography newest first so latest singles/EPs/albums are immediately visible
   const sortedDiscography = [...artistDiscographyRaw].sort((a, b) =>
     (b.releaseDate || "").localeCompare(a.releaseDate || "")
   );
@@ -193,7 +309,6 @@ async function searchFullReleases(
 
   const results = Array.from(merged.values());
 
-  // Rank exact/title/artist matches first when query is not purely an exact artist discography lookup
   if (!exactArtist && sortedDiscography.length === 0) {
     results.sort((a, b) => {
       const aTitleMatch = normText(a.title).includes(normQuery) ? 1 : 0;
@@ -210,11 +325,22 @@ async function searchFullReleases(
     });
   }
 
-  return results.slice(0, limit);
+  return { results: results.slice(0, limit), artists };
 }
 
 export async function GET(req: NextRequest) {
   const lookupId = req.nextUrl.searchParams.get("lookupId")?.trim();
+  const artistLookupId = req.nextUrl.searchParams.get("artistLookupId")?.trim();
+
+  // Artist Full Discography Lookup: /api/catalog-search?artistLookupId={artistId}
+  if (artistLookupId) {
+    try {
+      const catalog = await lookupArtistCatalog(artistLookupId);
+      return NextResponse.json(catalog);
+    } catch {
+      return NextResponse.json({ artist: null, releases: [], songs: [] });
+    }
+  }
 
   // Album Tracklist Lookup: /api/catalog-search?lookupId={collectionId}
   if (lookupId) {
@@ -267,12 +393,12 @@ export async function GET(req: NextRequest) {
     : 12;
 
   if (term.length < 2) {
-    return NextResponse.json({ results: [] });
+    return NextResponse.json({ results: [], artists: [] });
   }
 
   if (entityParam === "release") {
-    const results = await searchFullReleases(term, limit);
-    return NextResponse.json({ results });
+    const payload = await searchFullReleases(term, limit);
+    return NextResponse.json(payload);
   }
 
   const entity =

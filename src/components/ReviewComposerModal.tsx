@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
+  ChevronRight,
   Disc3,
   Loader2,
   Music2,
@@ -10,6 +12,7 @@ import {
   Search,
   Sparkles,
   Star,
+  User,
   X,
 } from "lucide-react";
 import { StudioEqRating } from "@/components/StudioEqRating";
@@ -32,6 +35,30 @@ interface AlbumSearchItem {
   trackCount?: number;
   releaseYear?: string;
   matchedTrack?: string;
+}
+
+interface ArtistSearchItem {
+  artistId: string;
+  name: string;
+  genre?: string;
+  imageUrl?: string;
+}
+
+interface ArtistCatalogSong {
+  itunesId: string;
+  title: string;
+  artist: string;
+  collectionId: string;
+  album: string;
+  artworkUrl?: string;
+  previewUrl?: string | null;
+  releaseYear?: string;
+}
+
+interface ArtistCatalogWindowState {
+  artist: ArtistSearchItem;
+  releases: AlbumSearchItem[];
+  songs: ArtistCatalogSong[];
 }
 
 interface AlbumTrackDraft {
@@ -70,6 +97,13 @@ export function ReviewComposerModal({
   const [searching, setSearching] = useState(false);
   const [songResults, setSongResults] = useState<SongSearchItem[]>([]);
   const [albumResults, setAlbumResults] = useState<AlbumSearchItem[]>([]);
+  const [artistResults, setArtistResults] = useState<ArtistSearchItem[]>([]);
+
+  const [activeArtist, setActiveArtist] =
+    useState<ArtistCatalogWindowState | null>(null);
+  const [loadingArtist, setLoadingArtist] = useState(false);
+  const [artistTab, setArtistTab] = useState<"releases" | "songs">("releases");
+  const [artistFilter, setArtistFilter] = useState("");
 
   const [selected, setSelected] = useState<InitialReviewTarget | null>(null);
   const [tracks, setTracks] = useState<AlbumTrackDraft[]>([]);
@@ -101,6 +135,11 @@ export function ReviewComposerModal({
     setSearchTerm("");
     setSongResults([]);
     setAlbumResults([]);
+    setArtistResults([]);
+    setActiveArtist(null);
+    setLoadingArtist(false);
+    setArtistTab("releases");
+    setArtistFilter("");
 
     if (initialReview) {
       setItemType(initialReview.itemType);
@@ -186,9 +225,10 @@ export function ReviewComposerModal({
 
   useEffect(() => {
     const q = searchTerm.trim();
-    if (!open || selected || q.length < 2) {
+    if (!open || selected || activeArtist || q.length < 2) {
       setSongResults([]);
       setAlbumResults([]);
+      setArtistResults([]);
       return;
     }
 
@@ -205,10 +245,12 @@ export function ReviewComposerModal({
         const data = await res.json();
         if (itemType === "album") {
           setAlbumResults(data.results ?? []);
+          setArtistResults(data.artists ?? []);
           setSongResults([]);
         } else {
           setSongResults(data.results ?? []);
           setAlbumResults([]);
+          setArtistResults([]);
         }
       } finally {
         setSearching(false);
@@ -216,7 +258,33 @@ export function ReviewComposerModal({
     }, 280);
 
     return () => clearTimeout(timer);
-  }, [open, selected, searchTerm, itemType]);
+  }, [open, selected, activeArtist, searchTerm, itemType]);
+
+  const openArtistWindow = async (artist: ArtistSearchItem) => {
+    stopPreview();
+    setLoadingArtist(true);
+    setArtistTab("releases");
+    setArtistFilter("");
+    setActiveArtist({ artist, releases: [], songs: [] });
+    try {
+      const res = await fetch(
+        `/api/catalog-search?artistLookupId=${encodeURIComponent(artist.artistId)}`
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        artist?: ArtistSearchItem | null;
+        releases?: AlbumSearchItem[];
+        songs?: ArtistCatalogSong[];
+      };
+      setActiveArtist({
+        artist: data.artist ?? artist,
+        releases: data.releases ?? [],
+        songs: data.songs ?? [],
+      });
+    } finally {
+      setLoadingArtist(false);
+    }
+  };
 
   const loadAlbumTracklist = async (collectionId: string) => {
     setLoadingTracks(true);
@@ -374,16 +442,265 @@ export function ReviewComposerModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* iTunes Search Bar (albums, EPs, and digital singles) */}
-          {!selected ? (
-            <div className="space-y-2.5">
+          {/* Search Bar OR Artist Discography Window */}
+          {!selected && activeArtist ? (
+            <div className="space-y-4">
+              {/* Back + Artist Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-500/20 bg-[#090914]/85 p-4">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopPreview();
+                      setActiveArtist(null);
+                    }}
+                    className="rounded-xl border border-violet-500/25 p-2 text-[#A5B4FC] transition hover:bg-violet-500/15 hover:text-white"
+                    aria-label="Back to search"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  {activeArtist.artist.imageUrl ? (
+                    <img
+                      src={activeArtist.artist.imageUrl}
+                      alt={activeArtist.artist.name}
+                      className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-[#8B5CF6]/50"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-violet-500/20">
+                      <User className="h-5 w-5 text-[#A5B4FC]" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <h3 className="font-headline truncate text-lg text-[#F8FAFC]">
+                      {activeArtist.artist.name}
+                    </h3>
+                    <p className="text-xs text-[#A5B4FC]/85">
+                      {activeArtist.artist.genre
+                        ? `${activeArtist.artist.genre} • `
+                        : ""}
+                      {loadingArtist
+                        ? "Loading full catalog..."
+                        : `${activeArtist.releases.length} albums & singles • ${activeArtist.songs.length} songs`}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Artist Tabs + Quick Filter */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex rounded-xl border border-violet-500/20 bg-[#090914] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setArtistTab("releases")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                      artistTab === "releases"
+                        ? "btn-primary-gradient"
+                        : "text-[#CBD5E1]/75 hover:text-white"
+                    }`}
+                  >
+                    <Disc3 className="h-3.5 w-3.5" />
+                    Albums &amp; Singles ({activeArtist.releases.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArtistTab("songs")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                      artistTab === "songs"
+                        ? "btn-primary-gradient"
+                        : "text-[#CBD5E1]/75 hover:text-white"
+                    }`}
+                  >
+                    <Music2 className="h-3.5 w-3.5" />
+                    All Songs ({activeArtist.songs.length})
+                  </button>
+                </div>
+
+                <input
+                  type="text"
+                  value={artistFilter}
+                  onChange={(e) => setArtistFilter(e.target.value)}
+                  placeholder="Filter artist catalog..."
+                  className="w-full rounded-xl border border-violet-500/20 bg-[#090914] px-3 py-1.5 text-xs text-[#F8FAFC] placeholder-slate-500 outline-none focus:border-[#38BDF8]/50 sm:w-52"
+                />
+              </div>
+
+              {loadingArtist ? (
+                <div className="flex items-center justify-center gap-2 rounded-2xl border border-violet-500/20 bg-[#090914]/80 py-14 text-xs text-[#A5B4FC]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#38BDF8]" />
+                  Loading every album and song by {activeArtist.artist.name}...
+                </div>
+              ) : artistTab === "releases" ? (
+                <div className="max-h-[380px] space-y-1.5 overflow-y-auto rounded-2xl border border-violet-500/20 bg-[#090914]/90 p-2">
+                  {activeArtist.releases
+                    .filter((al) => {
+                      const q = artistFilter.trim().toLowerCase();
+                      return !q || al.title.toLowerCase().includes(q);
+                    })
+                    .map((al) => (
+                      <button
+                        key={al.itunesId}
+                        type="button"
+                        onClick={() => {
+                          stopPreview();
+                          setSelected({
+                            itemType: "album",
+                            itunesId: al.itunesId,
+                            title: al.title,
+                            artist: al.artist,
+                            artworkUrl: al.artworkUrl || "",
+                          });
+                          loadAlbumTracklist(al.itunesId);
+                        }}
+                        className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-violet-500/15"
+                      >
+                        {al.artworkUrl && (
+                          <img
+                            src={al.artworkUrl}
+                            alt={al.title}
+                            className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-white/15"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-[#F8FAFC]">
+                            {al.title}
+                          </p>
+                          <p className="truncate text-xs text-[#CBD5E1]">
+                            {al.releaseYear || ""}
+                            {al.releaseYear && al.trackCount ? " • " : ""}
+                            {al.trackCount
+                              ? `${al.trackCount} ${
+                                  al.trackCount === 1 ? "track" : "tracks"
+                                }`
+                              : ""}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-lg bg-violet-500/20 px-2.5 py-1 text-[11px] font-bold text-[#A5B4FC]">
+                          Select
+                        </span>
+                      </button>
+                    ))}
+                </div>
+              ) : (
+                <div className="max-h-[380px] space-y-1.5 overflow-y-auto rounded-2xl border border-violet-500/20 bg-[#090914]/90 p-2">
+                  {activeArtist.songs
+                    .filter((s) => {
+                      const q = artistFilter.trim().toLowerCase();
+                      return (
+                        !q ||
+                        s.title.toLowerCase().includes(q) ||
+                        s.album.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((s) => {
+                      const isSongPlaying = playingTrackId === s.itunesId;
+                      return (
+                        <div
+                          key={s.itunesId}
+                          className="flex items-center justify-between gap-3 rounded-xl p-2 transition hover:bg-violet-500/15"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-3">
+                            {s.previewUrl ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  toggleAudioPreview(s.itunesId, s.previewUrl)
+                                }
+                                title={
+                                  isSongPlaying
+                                    ? "Pause 30s preview"
+                                    : "Play 30s preview"
+                                }
+                                className="group/art relative h-10 w-10 shrink-0 overflow-hidden rounded-lg ring-1 ring-white/15"
+                              >
+                                {s.artworkUrl ? (
+                                  <img
+                                    src={s.artworkUrl}
+                                    alt={s.title}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center bg-violet-500/20">
+                                    <Music2 className="h-4 w-4 text-[#A5B4FC]" />
+                                  </div>
+                                )}
+                                <span
+                                  className={`absolute inset-0 flex items-center justify-center bg-black/55 text-white transition ${
+                                    isSongPlaying
+                                      ? "opacity-100"
+                                      : "opacity-0 group-hover/art:opacity-100"
+                                  }`}
+                                >
+                                  {isSongPlaying ? (
+                                    <Pause className="h-3.5 w-3.5 fill-current" />
+                                  ) : (
+                                    <Play className="h-3.5 w-3.5 fill-current" />
+                                  )}
+                                </span>
+                              </button>
+                            ) : (
+                              s.artworkUrl && (
+                                <img
+                                  src={s.artworkUrl}
+                                  alt={s.title}
+                                  className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-white/15"
+                                />
+                              )
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-bold text-[#F8FAFC]">
+                                {s.title}
+                              </p>
+                              <p className="truncate text-xs text-[#CBD5E1]/80">
+                                {s.album}
+                                {s.releaseYear ? ` • ${s.releaseYear}` : ""}
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              stopPreview();
+                              if (s.collectionId) {
+                                setSelected({
+                                  itemType: "album",
+                                  itunesId: s.collectionId,
+                                  title: s.album || s.title,
+                                  artist: s.artist,
+                                  artworkUrl: s.artworkUrl || "",
+                                });
+                                loadAlbumTracklist(s.collectionId);
+                              } else {
+                                setSelected({
+                                  itemType: "song",
+                                  itunesId: s.itunesId,
+                                  title: s.title,
+                                  artist: s.artist,
+                                  artworkUrl: s.artworkUrl || "",
+                                  previewUrl: s.previewUrl ?? null,
+                                });
+                                setTracks([]);
+                              }
+                            }}
+                            className="shrink-0 rounded-lg bg-violet-500/20 px-2.5 py-1 text-[11px] font-bold text-[#A5B4FC] transition hover:bg-violet-500/35 hover:text-white"
+                          >
+                            Select
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          ) : !selected ? (
+            <div className="space-y-3">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#A5B4FC]" />
                 <input
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search iTunes for a song, digital single, or album..."
+                  placeholder="Search artist, song, digital single, or album..."
                   className="w-full rounded-xl border border-violet-500/25 bg-[#090914] py-2.5 pl-10 pr-10 text-sm text-[#F8FAFC] placeholder-slate-500 outline-none focus:border-[#8B5CF6]"
                 />
                 {searching && (
@@ -391,13 +708,55 @@ export function ReviewComposerModal({
                 )}
               </div>
 
+              {/* Matching Artists — clicking opens full Artist Discography Window */}
+              {itemType === "album" && artistResults.length > 0 && (
+                <div className="space-y-1.5 rounded-2xl border border-violet-500/25 bg-[#090914]/90 p-2.5">
+                  <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#A5B4FC]">
+                    Artists
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {artistResults.map((ar) => (
+                      <button
+                        key={ar.artistId}
+                        type="button"
+                        onClick={() => openArtistWindow(ar)}
+                        className="group flex items-center justify-between gap-2.5 rounded-xl border border-violet-500/15 bg-[#111226]/70 p-2 text-left transition hover:border-[#38BDF8]/40 hover:bg-violet-500/15"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {ar.imageUrl ? (
+                            <img
+                              src={ar.imageUrl}
+                              alt={ar.name}
+                              className="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-violet-400/40"
+                            />
+                          ) : (
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-500/20">
+                              <User className="h-4 w-4 text-[#A5B4FC]" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-[#F8FAFC] group-hover:text-[#38BDF8]">
+                              {ar.name}
+                            </p>
+                            <p className="truncate text-[11px] text-[#A5B4FC]/80">
+                              {ar.genre || "Artist"} • View all
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[#A5B4FC]/60 group-hover:text-[#38BDF8]" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {itemType === "album" && albumResults.length > 0 && (
                 <div className="space-y-1.5 rounded-2xl border border-violet-500/20 bg-[#090914]/90 p-2">
                   <div className="flex items-center justify-between px-2 pt-1 text-[11px] font-semibold text-[#A5B4FC]/80">
                     <span>{albumResults.length} releases found</span>
                     <span>Scroll to see full discography</span>
                   </div>
-                  <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
+                  <div className="max-h-[340px] space-y-1.5 overflow-y-auto pr-1">
                     {albumResults.map((al) => (
                       <button
                         key={al.itunesId}
