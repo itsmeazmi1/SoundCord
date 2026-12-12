@@ -17,11 +17,15 @@ export async function GET() {
     orderBy: { updatedAt: "desc" },
   });
 
-  const existingSongKeys = new Set(
-    rows
-      .filter((r) => r.itemType === "song")
-      .map((r) => `${r.memberId}::${r.itunesId}`)
-  );
+  // Track IDs already belonging to a member's album review so we don't double-count
+  const albumTrackKeys = new Set<string>();
+  for (const r of rows) {
+    if (r.itemType === "album") {
+      for (const tr of r.trackRatings) {
+        albumTrackKeys.add(`${r.memberId}::${tr.trackId}`);
+      }
+    }
+  }
 
   interface AccountBucket {
     member: MemberRowForSummary;
@@ -40,7 +44,10 @@ export async function GET() {
 
   const buckets = new Map<string, AccountBucket>();
 
-  const ensureBucket = (member: MemberRowForSummary, updatedAt: Date): AccountBucket => {
+  const ensureBucket = (
+    member: MemberRowForSummary,
+    updatedAt: Date
+  ): AccountBucket => {
     const existing = buckets.get(member.id);
     if (existing) return existing;
     const created: AccountBucket = {
@@ -70,8 +77,13 @@ export async function GET() {
   };
 
   for (const r of rows) {
-    const bucket = ensureBucket(r.member, r.updatedAt);
     const type: ReviewItemType = r.itemType === "album" ? "album" : "song";
+    // Skip synced song rows already represented inside one of this member's album reviews
+    if (type === "song" && albumTrackKeys.has(`${r.memberId}::${r.itunesId}`)) {
+      continue;
+    }
+
+    const bucket = ensureBucket(r.member, r.updatedAt);
 
     if (type === "album") {
       bucket.albumCount += 1;
@@ -85,19 +97,6 @@ export async function GET() {
       bucket.latestReviewAt = r.updatedAt;
     }
     pushArtwork(bucket, r.artworkUrl, r.title, type);
-
-    // Count un-synced album track ratings under songCount for backwards compatibility
-    if (type === "album") {
-      for (const tr of r.trackRatings) {
-        const key = `${r.memberId}::${tr.trackId}`;
-        if (!existingSongKeys.has(key)) {
-          existingSongKeys.add(key);
-          bucket.songCount += 1;
-          bucket.ratingSum += tr.rating;
-          bucket.ratingCount += 1;
-        }
-      }
-    }
   }
 
   const accounts: ReviewerAccountSummary[] = Array.from(buckets.values())

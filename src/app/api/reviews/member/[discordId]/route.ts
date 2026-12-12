@@ -34,55 +34,36 @@ export async function GET(
   });
 
   const albums = rows.filter((r) => r.itemType === "album").map(toReviewDTO);
-  const directSongs = rows.filter((r) => r.itemType === "song").map(toReviewDTO);
-
-  const existingSongIds = new Set(directSongs.map((s) => s.itunesId));
-  const fallbackSongs = [];
-
-  for (const album of rows.filter((r) => r.itemType === "album")) {
+  const albumTrackIds = new Set<string>();
+  for (const album of albums) {
     for (const tr of album.trackRatings) {
-      if (existingSongIds.has(tr.trackId)) continue;
-      existingSongIds.add(tr.trackId);
-      fallbackSongs.push(
-        toReviewDTO({
-          id: `track-${tr.id}`,
-          memberId: album.memberId,
-          itemType: "song",
-          itunesId: tr.trackId,
-          title: tr.trackTitle,
-          artist: album.artist,
-          artworkUrl: album.artworkUrl,
-          previewUrl: null,
-          overallRating: tr.rating,
-          comment: tr.note || "",
-          createdAt: album.createdAt,
-          updatedAt: album.updatedAt,
-          member: album.member,
-          trackRatings: [],
-        })
-      );
+      albumTrackIds.add(tr.trackId);
     }
   }
 
-  const songs = [...directSongs, ...fallbackSongs].sort((a, b) =>
+  // Keep standalone song reviews that aren't duplicates of album tracklist entries
+  const standaloneSongs = rows
+    .filter((r) => r.itemType === "song" && !albumTrackIds.has(r.itunesId))
+    .map(toReviewDTO);
+
+  const items = [...albums, ...standaloneSongs].sort((a, b) =>
     b.updatedAt.localeCompare(a.updatedAt)
   );
 
-  const allScores = [...albums, ...songs].map((r) => r.overallRating);
   const averageRating =
-    allScores.length > 0
-      ? round1(allScores.reduce((sum, s) => sum + s, 0) / allScores.length)
+    items.length > 0
+      ? round1(
+          items.reduce((sum, item) => sum + item.overallRating, 0) /
+            items.length
+        )
       : 0;
 
   return NextResponse.json({
     member: toMemberSummary(memberRow),
     stats: {
-      albumCount: albums.length,
-      songCount: songs.length,
-      totalReviews: albums.length + songs.length,
+      totalReviews: items.length,
       averageRating,
     },
-    albums,
-    songs,
+    items,
   });
 }

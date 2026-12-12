@@ -387,13 +387,8 @@ export default function ReviewsPage() {
                     {/* Clean Counts */}
                     <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-[#CBD5E1]/90">
                       <span>
-                        {acc.albumCount}{" "}
-                        {acc.albumCount === 1 ? "Album" : "Albums"}
-                      </span>
-                      <span className="text-violet-400/50">•</span>
-                      <span>
-                        {acc.songCount}{" "}
-                        {acc.songCount === 1 ? "Song" : "Songs"}
+                        {acc.totalReviews}{" "}
+                        {acc.totalReviews === 1 ? "Song" : "Songs"}
                       </span>
                     </div>
 

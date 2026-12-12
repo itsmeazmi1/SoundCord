@@ -352,7 +352,7 @@ export function ReviewComposerModal({
                 {initialReview ? "Edit Review" : "Write a Music Review"}
               </h2>
               <p className="text-xs text-[#CBD5E1]">
-                Score albums track-by-track or drop a single song verdict.
+                Search any song, digital single, or album — rate every track inside.
               </p>
             </div>
           </div>
@@ -370,49 +370,7 @@ export function ReviewComposerModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Album vs Song Mode Switcher */}
-          {!initialReview && !initialTarget && (
-            <div className="inline-flex rounded-xl border border-violet-500/20 bg-[#090914] p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  stopPreview();
-                  setItemType("album");
-                  setSelected(null);
-                  setTracks([]);
-                  setSearchTerm("");
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition ${
-                  itemType === "album"
-                    ? "btn-primary-gradient"
-                    : "text-[#CBD5E1]/75 hover:text-white"
-                }`}
-              >
-                <Disc3 className="h-3.5 w-3.5" />
-                Review an Album
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  stopPreview();
-                  setItemType("song");
-                  setSelected(null);
-                  setTracks([]);
-                  setSearchTerm("");
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition ${
-                  itemType === "song"
-                    ? "btn-primary-gradient"
-                    : "text-[#CBD5E1]/75 hover:text-white"
-                }`}
-              >
-                <Music2 className="h-3.5 w-3.5" />
-                Review a Song
-              </button>
-            </div>
-          )}
-
-          {/* iTunes Search Bar */}
+          {/* iTunes Search Bar (albums, EPs, and digital singles) */}
           {!selected ? (
             <div className="space-y-2.5">
               <div className="relative">
@@ -421,11 +379,7 @@ export function ReviewComposerModal({
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder={
-                    itemType === "album"
-                      ? "Search iTunes for an album (e.g. Never Enough, Hyperdrama)..."
-                      : "Search iTunes for a song (e.g. Wanna Go, Wanna Be Yours)..."
-                  }
+                  placeholder="Search iTunes for a song, digital single, or album..."
                   className="w-full rounded-xl border border-violet-500/25 bg-[#090914] py-2.5 pl-10 pr-10 text-sm text-[#F8FAFC] placeholder-slate-500 outline-none focus:border-[#8B5CF6]"
                 />
                 {searching && (
@@ -468,7 +422,7 @@ export function ReviewComposerModal({
                         </p>
                       </div>
                       <span className="rounded-lg bg-violet-500/20 px-2.5 py-1 text-[11px] font-bold text-[#A5B4FC]">
-                        Select Album
+                        Select
                       </span>
                     </button>
                   ))}
@@ -726,9 +680,7 @@ export function ReviewComposerModal({
                 <div className="space-y-2.5">
                   <div>
                     <label className="block text-xs font-extrabold uppercase tracking-wider text-[#F8FAFC]">
-                      {selected.itemType === "album"
-                        ? "Overall Album Rating (1.0 – 10.0)"
-                        : "Song Rating (1.0 – 10.0)"}
+                      Overall Rating (1.0 – 10.0)
                     </label>
                     <p className="text-[11px] text-[#CBD5E1]/75">
                       Click or scrub across the Studio EQ meter; tap +.5 to fine-tune half points.
