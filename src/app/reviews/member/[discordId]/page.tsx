@@ -147,7 +147,7 @@ export default function MemberReviewsPage({
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-5">
         <Link
           href="/reviews"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A5B4FC] transition hover:text-[#38BDF8]"
@@ -200,16 +200,7 @@ export default function MemberReviewsPage({
                     </Link>
                     <p className="mt-0.5 text-xs text-[#CBD5E1]/80">
                       @{data.member.username} • {data.stats.totalReviews}{" "}
-                      {data.stats.totalReviews === 1 ? "Song" : "Songs"}
-                      {data.stats.totalReviews > 0 && (
-                        <>
-                          {" "}
-                          • Avg{" "}
-                          <span className="font-telemetry font-bold text-[#38BDF8]">
-                            {data.stats.averageRating.toFixed(1)}/10
-                          </span>
-                        </>
-                      )}
+                      {data.stats.totalReviews === 1 ? "Review" : "Reviews"}
                     </p>
                   </div>
                 </div>
@@ -262,20 +253,20 @@ export default function MemberReviewsPage({
               <section className="space-y-3">
                 <h2 className="flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider text-[#A5B4FC]">
                   <Music2 className="h-3.5 w-3.5" />
-                  Songs ({filteredItems.length})
+                  Reviews ({filteredItems.length})
                 </h2>
 
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 items-start gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                   {filteredItems.map((item) => {
                     const isExpanded = Boolean(expandedItemIds[item.id]);
                     const isPlaying = playingId === item.itunesId;
                     return (
                       <article
                         key={item.id}
-                        className="glass-card rounded-2xl p-5"
+                        className="glass-card rounded-2xl p-4"
                       >
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex min-w-0 items-center gap-4">
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex min-w-0 items-center gap-3">
                             {item.previewUrl ? (
                               <button
                                 type="button"
@@ -287,7 +278,7 @@ export default function MemberReviewsPage({
                                     ? "Pause 30s preview"
                                     : "Play 30s preview"
                                 }
-                                className="group/art relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-white/10"
+                                className="group/art relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-white/10"
                               >
                                 {item.artworkUrl ? (
                                   <img
@@ -297,7 +288,7 @@ export default function MemberReviewsPage({
                                   />
                                 ) : (
                                   <div className="flex h-full w-full items-center justify-center bg-violet-500/20">
-                                    <Music2 className="h-6 w-6 text-[#A5B4FC]" />
+                                    <Music2 className="h-5 w-5 text-[#A5B4FC]" />
                                   </div>
                                 )}
                                 <span
@@ -308,9 +299,9 @@ export default function MemberReviewsPage({
                                   }`}
                                 >
                                   {isPlaying ? (
-                                    <Pause className="h-5 w-5 fill-current" />
+                                    <Pause className="h-4 w-4 fill-current" />
                                   ) : (
-                                    <Play className="h-5 w-5 fill-current" />
+                                    <Play className="h-4 w-4 fill-current" />
                                   )}
                                 </span>
                               </button>
@@ -325,11 +316,11 @@ export default function MemberReviewsPage({
                                   <img
                                     src={item.artworkUrl}
                                     alt={item.title}
-                                    className="h-16 w-16 rounded-xl border border-white/10 object-cover transition hover:scale-[1.03]"
+                                    className="h-12 w-12 rounded-lg border border-white/10 object-cover transition hover:scale-[1.03]"
                                   />
                                 ) : (
-                                  <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-violet-500/20">
-                                    <Music2 className="h-6 w-6 text-[#A5B4FC]" />
+                                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-violet-500/20">
+                                    <Music2 className="h-5 w-5 text-[#A5B4FC]" />
                                   </div>
                                 )}
                               </Link>
@@ -340,31 +331,32 @@ export default function MemberReviewsPage({
                                 href={`/reviews/${item.itemType}/${encodeURIComponent(
                                   item.itunesId
                                 )}`}
-                                className="font-headline block truncate text-base text-[#F8FAFC] transition hover:text-[#38BDF8] sm:text-lg"
+                                className="font-headline block truncate text-sm text-[#F8FAFC] transition hover:text-[#38BDF8]"
+                                title={item.title}
                               >
                                 {item.title}
                               </Link>
-                              <p className="truncate text-xs font-medium text-[#CBD5E1]/80">
+                              <p className="truncate text-xs font-medium text-[#CBD5E1]/75">
                                 {item.artist}
                               </p>
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-2.5">
+                          <div className="flex shrink-0 items-center gap-1.5">
                             {isOwner && (
                               <button
                                 type="button"
                                 onClick={() => handleEditReview(item)}
                                 title="Edit review"
                                 aria-label={`Edit ${item.title}`}
-                                className="rounded-lg p-1.5 text-[#A5B4FC]/70 transition hover:bg-violet-500/15 hover:text-white"
+                                className="rounded-lg p-1 text-[#A5B4FC]/70 transition hover:bg-violet-500/15 hover:text-white"
                               >
                                 <Pencil className="h-3.5 w-3.5" />
                               </button>
                             )}
-                            <span className="font-telemetry rounded-xl border border-violet-500/25 bg-[#090914]/70 px-3 py-1.5 text-sm font-black text-[#F8FAFC]">
+                            <span className="font-telemetry rounded-lg border border-violet-500/25 bg-[#090914]/70 px-2 py-1 text-xs font-black text-[#F8FAFC]">
                               {item.overallRating.toFixed(1)}
-                              <span className="text-[11px] font-semibold text-[#A5B4FC]">
+                              <span className="text-[10px] font-semibold text-[#A5B4FC]">
                                 /10
                               </span>
                             </span>
@@ -372,22 +364,22 @@ export default function MemberReviewsPage({
                         </div>
 
                         {item.comment && (
-                          <p className="mt-3 text-sm leading-relaxed text-[#CBD5E1]/90">
+                          <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-[#CBD5E1]/90">
                             {item.comment}
                           </p>
                         )}
 
                         {item.trackRatings.length > 0 && (
-                          <div className="mt-3 pt-2">
+                          <div className="mt-2.5 border-t border-violet-500/[0.1] pt-2">
                             <button
                               type="button"
                               onClick={() => toggleTracks(item.id)}
-                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A5B4FC] transition hover:text-[#38BDF8]"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#A5B4FC] transition hover:text-[#38BDF8]"
                             >
                               {isExpanded ? (
-                                <ChevronUp className="h-3.5 w-3.5" />
+                                <ChevronUp className="h-3 w-3" />
                               ) : (
-                                <ChevronDown className="h-3.5 w-3.5" />
+                                <ChevronDown className="h-3 w-3" />
                               )}
                               <span>
                                 {item.trackRatings.length}{" "}
@@ -398,14 +390,14 @@ export default function MemberReviewsPage({
                             </button>
 
                             {isExpanded && (
-                              <div className="mt-3 divide-y divide-violet-500/[0.1] rounded-xl border border-violet-500/15 bg-[#090914]/55">
+                              <div className="mt-2 divide-y divide-violet-500/[0.1] rounded-xl border border-violet-500/15 bg-[#090914]/55">
                                 {item.trackRatings.map((tr) => (
                                   <div
                                     key={tr.id}
-                                    className="flex items-center justify-between gap-3 px-3.5 py-2 text-xs"
+                                    className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px]"
                                   >
-                                    <div className="min-w-0">
-                                      <span className="font-telemetry mr-2 text-[#A5B4FC]/60">
+                                    <div className="min-w-0 truncate">
+                                      <span className="font-telemetry mr-1.5 text-[#A5B4FC]/60">
                                         {String(tr.trackNumber).padStart(
                                           2,
                                           "0"
@@ -419,21 +411,16 @@ export default function MemberReviewsPage({
                                       >
                                         {tr.trackTitle}
                                       </Link>
-                                      {tr.note && (
-                                        <span className="ml-2 text-[#CBD5E1]/65">
-                                          — {tr.note}
-                                        </span>
-                                      )}
                                     </div>
 
-                                    <div className="flex shrink-0 items-center gap-2">
+                                    <div className="flex shrink-0 items-center gap-1.5">
                                       {isOwner && (
                                         <button
                                           type="button"
                                           onClick={() => handleEditReview(item)}
                                           title={`Edit ${tr.trackTitle} score`}
                                           aria-label={`Edit ${tr.trackTitle}`}
-                                          className="rounded p-1 text-[#A5B4FC]/60 transition hover:bg-violet-500/15 hover:text-white"
+                                          className="rounded p-0.5 text-[#A5B4FC]/60 transition hover:bg-violet-500/15 hover:text-white"
                                         >
                                           <Pencil className="h-3 w-3" />
                                         </button>

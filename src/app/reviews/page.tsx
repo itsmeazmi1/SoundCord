@@ -343,7 +343,7 @@ export default function ReviewsPage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {accounts.map((acc) => {
                 const profileKey = acc.member.discordId || acc.member.id;
                 const accent = acc.member.accentColor || "#8B5CF6";
@@ -351,36 +351,25 @@ export default function ReviewsPage() {
                   <Link
                     key={acc.member.id}
                     href={`/reviews/member/${encodeURIComponent(profileKey)}`}
-                    className="glass-card-hover group flex flex-col justify-between rounded-2xl p-6 transition"
+                    className="glass-card-hover group flex flex-col justify-between rounded-2xl p-4 transition"
                   >
-                    {/* Member Info & Average Score */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <img
-                          src={acc.member.avatarUrl}
-                          alt={acc.member.displayName}
-                          className="h-12 w-12 shrink-0 rounded-full object-cover"
-                          style={{
-                            boxShadow: `0 0 0 2px #111226, 0 0 0 4px ${accent}`,
-                          }}
-                        />
-                        <div className="min-w-0">
-                          <h2 className="font-headline truncate text-lg text-[#F8FAFC] transition group-hover:text-[#38BDF8]">
-                            {acc.member.displayName}
-                          </h2>
-                          <p className="truncate text-xs font-medium text-[#A5B4FC]/80">
-                            @{acc.member.username}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="shrink-0 rounded-xl border border-violet-500/25 bg-[#090914]/70 px-2.5 py-1 text-right">
-                        <span className="font-telemetry block text-sm font-black text-[#F8FAFC]">
-                          {acc.averageRating.toFixed(1)}
-                          <span className="text-[11px] font-semibold text-[#A5B4FC]">
-                            /10
-                          </span>
-                        </span>
+                    {/* Member Info */}
+                    <div className="flex items-center gap-3.5">
+                      <img
+                        src={acc.member.avatarUrl}
+                        alt={acc.member.displayName}
+                        className="h-12 w-12 shrink-0 rounded-full object-cover"
+                        style={{
+                          boxShadow: `0 0 0 2px #111226, 0 0 0 4px ${accent}`,
+                        }}
+                      />
+                      <div className="min-w-0">
+                        <h2 className="font-headline truncate text-lg text-[#F8FAFC] transition group-hover:text-[#38BDF8]">
+                          {acc.member.displayName}
+                        </h2>
+                        <p className="truncate text-xs font-medium text-[#A5B4FC]/80">
+                          @{acc.member.username}
+                        </p>
                       </div>
                     </div>
 
@@ -388,7 +377,7 @@ export default function ReviewsPage() {
                     <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-[#CBD5E1]/90">
                       <span>
                         {acc.totalReviews}{" "}
-                        {acc.totalReviews === 1 ? "Song" : "Songs"}
+                        {acc.totalReviews === 1 ? "Review" : "Reviews"}
                       </span>
                     </div>
 
