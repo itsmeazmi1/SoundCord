@@ -73,11 +73,15 @@ interface MusicBrainzRecordingItem {
   releases?: Array<{ title?: string }>;
 }
 
-async function queryItunesCatalog(term: string): Promise<CatalogMatch[]> {
+async function queryItunesCatalog(
+  term: string,
+  attribute?: "artistTerm"
+): Promise<CatalogMatch[]> {
   try {
+    const attrParam = attribute ? `&attribute=${attribute}` : "";
     const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
       term
-    )}&entity=song&limit=8`;
+    )}&entity=song${attrParam}&limit=8`;
     const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
     if (!res.ok) return [];
     const data = (await res.json()) as { results?: ItunesResultItem[] };
@@ -273,9 +277,13 @@ function pickMatchingItunesGenre(
     const exactOrPartial = candidates.find((c) => {
       if (!isUsableGenre(c.genre)) return false;
       const normCand = normalizeForMatch(c.artist);
-      return normCand.includes(normExpected) || normExpected.includes(normCand);
+      return (
+        normCand === normExpected ||
+        normCand.includes(normExpected) ||
+        normExpected.includes(normCand)
+      );
     });
-    if (exactOrPartial?.genre) return exactOrPartial.genre.trim();
+    return exactOrPartial?.genre?.trim();
   }
   const firstUsable = candidates.find((c) => isUsableGenre(c.genre));
   return firstUsable?.genre?.trim();
@@ -309,14 +317,18 @@ export async function inferGenresFromCatalog(
   resolvedTracks: ScannedTrackResult[]
 ): Promise<string[]> {
   const existing = resolvedTracks.map((t) => t.matches[0]?.genre);
-  const queries: Array<{ term: string; expectedArtist?: string }> = [];
+  const queries: Array<{
+    term: string;
+    expectedArtist?: string;
+    attribute?: "artistTerm";
+  }> = [];
   const seenTerms = new Set<string>();
 
   for (const track of resolvedTracks.slice(0, 2)) {
     if (isUsableGenre(track.matches[0]?.genre)) continue;
     const artist = track.resolvedArtist || topArtists[0]?.name || "";
     const term = [track.resolvedTitle, artist].filter(Boolean).join(" ").trim();
-    const key = term.toLowerCase();
+    const key = `song:${term.toLowerCase()}`;
     if (term && !seenTerms.has(key)) {
       seenTerms.add(key);
       queries.push({ term, expectedArtist: artist });
@@ -325,16 +337,16 @@ export async function inferGenresFromCatalog(
 
   for (const artistItem of topArtists.slice(0, 3)) {
     const term = artistItem.name.trim();
-    const key = term.toLowerCase();
+    const key = `artist:${term.toLowerCase()}`;
     if (term && !seenTerms.has(key)) {
       seenTerms.add(key);
-      queries.push({ term, expectedArtist: term });
+      queries.push({ term, expectedArtist: term, attribute: "artistTerm" });
     }
   }
 
   const fetchedGenres = await Promise.all(
     queries.slice(0, 4).map(async (q) => {
-      const results = await queryItunesCatalog(q.term);
+      const results = await queryItunesCatalog(q.term, q.attribute);
       return pickMatchingItunesGenre(results, q.expectedArtist);
     })
   );
