@@ -35,6 +35,7 @@ export interface ScannedRecapResult {
   topArtists: { rank: number; name: string }[];
   topTracks: ScannedTrackResult[];
   topGenre?: string;
+  genres?: string[];
   minutesPlayed?: number;
   artistsPlayed?: number;
   tracksPlayed?: number;
@@ -255,4 +256,88 @@ export async function resolveScannedTracks(
   inputs: ScannedTrackInput[]
 ): Promise<ScannedTrackResult[]> {
   return Promise.all(inputs.map((t) => resolveTrackViaCatalog(t)));
+}
+
+function isUsableGenre(genre?: string): genre is string {
+  if (!genre) return false;
+  const trimmed = genre.trim();
+  return trimmed.length > 0 && trimmed.toLowerCase() !== "music";
+}
+
+function pickMatchingItunesGenre(
+  candidates: CatalogMatch[],
+  expectedArtist?: string
+): string | undefined {
+  const normExpected = normalizeForMatch(expectedArtist || "");
+  if (normExpected) {
+    const exactOrPartial = candidates.find((c) => {
+      if (!isUsableGenre(c.genre)) return false;
+      const normCand = normalizeForMatch(c.artist);
+      return normCand.includes(normExpected) || normExpected.includes(normCand);
+    });
+    if (exactOrPartial?.genre) return exactOrPartial.genre.trim();
+  }
+  const firstUsable = candidates.find((c) => isUsableGenre(c.genre));
+  return firstUsable?.genre?.trim();
+}
+
+export function mergeUniqueGenres(
+  candidates: Array<string | undefined | null>,
+  limit = 5
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of candidates) {
+    const clean = item?.trim();
+    if (!isUsableGenre(clean)) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+      if (out.length >= limit) break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Queries iTunes Search API for track/artist `primaryGenreName` tags so cards
+ * without printed genre labels (or non-truncated titles) still populate genres.
+ */
+export async function inferGenresFromCatalog(
+  topArtists: { rank: number; name: string }[],
+  resolvedTracks: ScannedTrackResult[]
+): Promise<string[]> {
+  const existing = resolvedTracks.map((t) => t.matches[0]?.genre);
+  const queries: Array<{ term: string; expectedArtist?: string }> = [];
+  const seenTerms = new Set<string>();
+
+  for (const track of resolvedTracks.slice(0, 2)) {
+    if (isUsableGenre(track.matches[0]?.genre)) continue;
+    const artist = track.resolvedArtist || topArtists[0]?.name || "";
+    const term = [track.resolvedTitle, artist].filter(Boolean).join(" ").trim();
+    const key = term.toLowerCase();
+    if (term && !seenTerms.has(key)) {
+      seenTerms.add(key);
+      queries.push({ term, expectedArtist: artist });
+    }
+  }
+
+  for (const artistItem of topArtists.slice(0, 3)) {
+    const term = artistItem.name.trim();
+    const key = term.toLowerCase();
+    if (term && !seenTerms.has(key)) {
+      seenTerms.add(key);
+      queries.push({ term, expectedArtist: term });
+    }
+  }
+
+  const fetchedGenres = await Promise.all(
+    queries.slice(0, 4).map(async (q) => {
+      const results = await queryItunesCatalog(q.term);
+      return pickMatchingItunesGenre(results, q.expectedArtist);
+    })
+  );
+
+  return mergeUniqueGenres([...existing, ...fetchedGenres], 5);
 }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionMember } from "@/lib/auth";
 import {
+  inferGenresFromCatalog,
+  mergeUniqueGenres,
   resolveScannedTracks,
   type ScannedRecapResult,
   type ScannedTrackInput,
@@ -23,6 +25,7 @@ interface GeminiScanPayload {
     truncated?: boolean;
   }>;
   topGenre?: string;
+  genres?: string[];
   minutesPlayed?: number;
   artistsPlayed?: number;
   tracksPlayed?: number;
@@ -50,6 +53,7 @@ async function normalizeAndResolveScan(raw: {
   topArtists?: Array<{ rank?: number; name?: string } | string>;
   topTracks?: ScannedTrackInput[];
   topGenre?: string;
+  genres?: string[];
   minutesPlayed?: number;
   artistsPlayed?: number;
   tracksPlayed?: number;
@@ -89,7 +93,18 @@ async function normalizeAndResolveScan(raw: {
     }));
 
   const resolvedTracks = await resolveScannedTracks(trackInputs);
-  const firstCatalogGenre = resolvedTracks[0]?.matches[0]?.genre;
+  const initialGenres = mergeUniqueGenres(
+    [raw.topGenre, ...(raw.genres ?? [])],
+    5
+  );
+  const catalogGenres =
+    initialGenres.length < 3
+      ? await inferGenresFromCatalog(topArtists, resolvedTracks)
+      : [];
+  const mergedGenres = mergeUniqueGenres(
+    [raw.topGenre, ...(raw.genres ?? []), ...catalogGenres],
+    5
+  );
 
   const rawDateLabel = raw.dateLabel?.trim() || "";
   const formattedDateLabel = rawDateLabel.replace(/^[a-z]/, (c) => c.toUpperCase());
@@ -104,7 +119,8 @@ async function normalizeAndResolveScan(raw: {
         : inferMonthYear(formattedDateLabel),
     topArtists,
     topTracks: resolvedTracks,
-    topGenre: raw.topGenre?.trim() || firstCatalogGenre || undefined,
+    topGenre: mergedGenres[0],
+    genres: mergedGenres,
     minutesPlayed:
       typeof raw.minutesPlayed === "number" && raw.minutesPlayed > 0
         ? Math.round(raw.minutesPlayed)
@@ -216,7 +232,7 @@ export async function POST(req: NextRequest) {
     const prompt = `You are analyzing a music listening recap screenshot from Tunesimo or stats.fm.
 Read BOTH the text overlays AND the album cover artwork carefully (use album art text/visuals when titles or artist names are truncated with "...").
 
-Return ONLY valid JSON matching this schema (omit or set null for fields not visible):
+Return ONLY valid JSON matching this schema (omit or set null for fields not visible, EXCEPT topGenre and genres which should be inferred from the detected artists/tracks if not printed on the card):
 {
   "platform": "tunesimo" | "stats.fm",
   "timeframe": "weekly" | "monthly" | null (ONLY set if explicitly written as weekly/7 days or monthly/4 weeks/30 days; return null if only a month name like "november 2026" is shown),
@@ -231,7 +247,8 @@ Return ONLY valid JSON matching this schema (omit or set null for fields not vis
       "truncated": true if the title or artist ends in '...' or is cut off
     }
   ],
-  "topGenre": "string or null",
+  "topGenre": "primary music genre visible on the card, or inferred from the detected top artists & tracks (e.g. K-Pop, Hip-Hop/Rap, R&B/Soul, Indie Pop, Electronic)",
+  "genres": ["2 to 4 concise music genres representing the detected top artists and tracks"],
   "minutesPlayed": integer or null,
   "artistsPlayed": integer or null,
   "tracksPlayed": integer or null
@@ -300,6 +317,7 @@ Return ONLY valid JSON matching this schema (omit or set null for fields not vis
           truncated: t.truncated,
         })),
       topGenre: parsed.topGenre,
+      genres: parsed.genres,
       minutesPlayed: parsed.minutesPlayed,
       artistsPlayed: parsed.artistsPlayed,
       tracksPlayed: parsed.tracksPlayed,

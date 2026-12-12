@@ -234,9 +234,16 @@ export function UploadRecapForm({
       filled.push("Top Track");
     }
 
-    if (result.topGenre) {
-      setTopGenre(result.topGenre);
+    const primaryGenre = result.topGenre || result.genres?.[0];
+    if (primaryGenre) {
+      setTopGenre(primaryGenre);
       filled.push("Top Genre");
+    }
+    const secondaryGenres = (result.genres ?? []).filter(
+      (g) => !primaryGenre || g.toLowerCase() !== primaryGenre.toLowerCase()
+    );
+    if (secondaryGenres.length > 0) {
+      setGenresCsv(secondaryGenres.join(", "));
     }
     if (result.minutesPlayed !== undefined) {
       setTotalMinutes(String(result.minutesPlayed));
