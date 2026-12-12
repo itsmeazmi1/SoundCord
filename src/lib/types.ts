@@ -226,6 +226,7 @@ export interface AggregatedReviewItem {
   latestReviewAt: string;
   standoutTrack?: { trackTitle: string; averageRating: number } | null;
   reviewers: ListenerAvatar[];
+  reviews?: ReviewDTO[];
 }
 
 export interface AlbumTrackLeaderboardEntry {

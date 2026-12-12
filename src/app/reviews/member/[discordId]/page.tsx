@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use, useCallback, useEffect, useRef, useState } from "react";
+import React, { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -43,7 +43,11 @@ export default function MemberReviewsPage({
   const [data, setData] = useState<MemberReviewsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterMode>("all");
+  const [selectedArtist, setSelectedArtist] = useState<string>("all");
   const [expandedAlbumIds, setExpandedAlbumIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [collapsedArtists, setCollapsedArtists] = useState<
     Record<string, boolean>
   >({});
 
@@ -110,6 +114,13 @@ export default function MemberReviewsPage({
     setExpandedAlbumIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const toggleArtistSection = (artistKey: string) => {
+    setCollapsedArtists((prev) => ({
+      ...prev,
+      [artistKey]: !prev[artistKey],
+    }));
+  };
+
   const handleOpenNewReview = () => {
     if (!currentMember) {
       openAuthModal("Sign in with Discord to write album and song reviews.");
@@ -124,16 +135,61 @@ export default function MemberReviewsPage({
     setComposerOpen(true);
   };
 
+  const artistOptions = useMemo(() => {
+    if (!data) return [];
+    const counts = new Map<string, { label: string; count: number }>();
+    for (const item of [...data.albums, ...data.songs]) {
+      const clean = item.artist.trim() || "Unknown Artist";
+      const key = clean.toLowerCase();
+      const existing = counts.get(key) ?? { label: clean, count: 0 };
+      existing.count += 1;
+      counts.set(key, existing);
+    }
+    return Array.from(counts.entries())
+      .map(([key, val]) => ({ key, label: val.label, count: val.count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }, [data]);
+
+  const filteredAlbums = useMemo(() => {
+    if (!data) return [];
+    if (selectedArtist === "all") return data.albums;
+    return data.albums.filter(
+      (a) => a.artist.trim().toLowerCase() === selectedArtist
+    );
+  }, [data, selectedArtist]);
+
+  const filteredSongs = useMemo(() => {
+    if (!data) return [];
+    if (selectedArtist === "all") return data.songs;
+    return data.songs.filter(
+      (s) => s.artist.trim().toLowerCase() === selectedArtist
+    );
+  }, [data, selectedArtist]);
+
+  const songsByArtist = useMemo(() => {
+    const groups = new Map<string, { artist: string; songs: ReviewDTO[] }>();
+    for (const song of filteredSongs) {
+      const label = song.artist.trim() || "Unknown Artist";
+      const key = label.toLowerCase();
+      const bucket = groups.get(key) ?? { artist: label, songs: [] };
+      bucket.songs.push(song);
+      groups.set(key, bucket);
+    }
+    return Array.from(groups.entries()).map(([key, val]) => ({
+      key,
+      artist: val.artist,
+      songs: val.songs,
+    }));
+  }, [filteredSongs]);
+
   const isOwner = Boolean(
     currentMember && data && currentMember.id === data.member.id
   );
 
   const showAlbums =
-    (filter === "all" || filter === "album") &&
-    (data?.albums.length ?? 0) > 0;
+    (filter === "all" || filter === "album") && filteredAlbums.length > 0;
   const showSongs =
-    (filter === "all" || filter === "song") &&
-    (data?.songs.length ?? 0) > 0;
+    (filter === "all" || filter === "song") && filteredSongs.length > 0;
 
   return (
     <AppShell>
@@ -189,8 +245,7 @@ export default function MemberReviewsPage({
                       {data.member.displayName}
                     </Link>
                     <p className="mt-0.5 text-xs text-[#CBD5E1]/80">
-                      @{data.member.username} •{" "}
-                      {data.stats.albumCount}{" "}
+                      @{data.member.username} • {data.stats.albumCount}{" "}
                       {data.stats.albumCount === 1 ? "Album" : "Albums"} •{" "}
                       {data.stats.songCount}{" "}
                       {data.stats.songCount === 1 ? "Song" : "Songs"}
@@ -219,42 +274,66 @@ export default function MemberReviewsPage({
                 )}
               </div>
 
-              {/* Minimal Filter Pills */}
+              {/* Filter Pills + Artist Filter */}
               {data.stats.totalReviews > 0 && (
-                <div className="mt-5 inline-flex rounded-xl border border-violet-500/20 bg-[#090914]/70 p-1">
-                  <button
-                    type="button"
-                    onClick={() => setFilter("all")}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-                      filter === "all"
-                        ? "btn-primary-gradient"
-                        : "text-[#CBD5E1]/75 hover:text-white"
-                    }`}
-                  >
-                    All ({data.stats.totalReviews})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFilter("album")}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-                      filter === "album"
-                        ? "btn-primary-gradient"
-                        : "text-[#CBD5E1]/75 hover:text-white"
-                    }`}
-                  >
-                    Albums ({data.stats.albumCount})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFilter("song")}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-                      filter === "song"
-                        ? "btn-primary-gradient"
-                        : "text-[#CBD5E1]/75 hover:text-white"
-                    }`}
-                  >
-                    Songs ({data.stats.songCount})
-                  </button>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex rounded-xl border border-violet-500/20 bg-[#090914]/70 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setFilter("all")}
+                      className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                        filter === "all"
+                          ? "btn-primary-gradient"
+                          : "text-[#CBD5E1]/75 hover:text-white"
+                      }`}
+                    >
+                      All ({filteredAlbums.length + filteredSongs.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilter("album")}
+                      className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                        filter === "album"
+                          ? "btn-primary-gradient"
+                          : "text-[#CBD5E1]/75 hover:text-white"
+                      }`}
+                    >
+                      Albums ({filteredAlbums.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilter("song")}
+                      className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                        filter === "song"
+                          ? "btn-primary-gradient"
+                          : "text-[#CBD5E1]/75 hover:text-white"
+                      }`}
+                    >
+                      Songs ({filteredSongs.length})
+                    </button>
+                  </div>
+
+                  {artistOptions.length > 0 && (
+                    <select
+                      value={selectedArtist}
+                      onChange={(e) => setSelectedArtist(e.target.value)}
+                      aria-label="Filter reviews by artist"
+                      className="rounded-xl border border-violet-500/20 bg-[#090914]/80 px-3.5 py-2 text-xs font-semibold text-[#F8FAFC] outline-none transition focus:border-[#38BDF8]/50"
+                    >
+                      <option value="all" className="bg-[#111226]">
+                        All Artists ({artistOptions.length})
+                      </option>
+                      {artistOptions.map((opt) => (
+                        <option
+                          key={opt.key}
+                          value={opt.key}
+                          className="bg-[#111226]"
+                        >
+                          {opt.label} ({opt.count})
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               )}
             </section>
@@ -266,8 +345,8 @@ export default function MemberReviewsPage({
               </div>
             ) : !showAlbums && !showSongs ? (
               <div className="glass-card rounded-2xl p-10 text-center text-sm text-[#CBD5E1]/80">
-                No {filter === "album" ? "album" : "song"} reviews from{" "}
-                {data.member.displayName} yet.
+                No {filter === "album" ? "album" : filter === "song" ? "song" : ""}{" "}
+                reviews found for this selection.
               </div>
             ) : null}
 
@@ -280,7 +359,7 @@ export default function MemberReviewsPage({
                 </h2>
 
                 <div className="space-y-3">
-                  {data.albums.map((album) => {
+                  {filteredAlbums.map((album) => {
                     const isExpanded = Boolean(expandedAlbumIds[album.id]);
                     return (
                       <article
@@ -410,7 +489,7 @@ export default function MemberReviewsPage({
               </section>
             )}
 
-            {/* Songs Section — single clean tracklist container */}
+            {/* Songs Section — grouped cleanly by Artist */}
             {showSongs && (
               <section className="space-y-3">
                 <h2 className="flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider text-[#A5B4FC]">
@@ -418,109 +497,142 @@ export default function MemberReviewsPage({
                   Songs
                 </h2>
 
-                <div className="glass-card divide-y divide-violet-500/[0.1] overflow-hidden rounded-2xl">
-                  {data.songs.map((song) => {
-                    const isPlaying = playingSongId === song.itunesId;
-                    const canEditSong = isOwner && !song.id.startsWith("track-");
+                <div className="space-y-3">
+                  {songsByArtist.map((group) => {
+                    const isCollapsed = Boolean(collapsedArtists[group.key]);
                     return (
                       <div
-                        key={song.id}
-                        className="flex items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-violet-500/[0.04]"
+                        key={group.key}
+                        className="glass-card overflow-hidden rounded-2xl"
                       >
-                        <div className="flex min-w-0 items-center gap-3.5">
-                          {/* Cover art — clicking plays 30s preview if available */}
-                          {song.previewUrl ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                toggleSongPreview(
-                                  song.itunesId,
-                                  song.previewUrl!
-                                )
-                              }
-                              title={
-                                isPlaying
-                                  ? "Pause 30s preview"
-                                  : "Play 30s preview"
-                              }
-                              className="group/art relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-white/10"
-                            >
-                              {song.artworkUrl ? (
-                                <img
-                                  src={song.artworkUrl}
-                                  alt={song.title}
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <div className="flex h-full w-full items-center justify-center bg-violet-500/20">
-                                  <Music2 className="h-4 w-4 text-[#A5B4FC]" />
-                                </div>
-                              )}
-                              <span
-                                className={`absolute inset-0 flex items-center justify-center bg-black/50 text-white transition ${
-                                  isPlaying
-                                    ? "opacity-100"
-                                    : "opacity-0 group-hover/art:opacity-100"
-                                }`}
-                              >
-                                {isPlaying ? (
-                                  <Pause className="h-4 w-4 fill-current" />
-                                ) : (
-                                  <Play className="h-4 w-4 fill-current" />
-                                )}
-                              </span>
-                            </button>
-                          ) : song.artworkUrl ? (
-                            <img
-                              src={song.artworkUrl}
-                              alt={song.title}
-                              className="h-11 w-11 shrink-0 rounded-lg border border-white/10 object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-violet-500/20">
-                              <Music2 className="h-4 w-4 text-[#A5B4FC]" />
-                            </div>
-                          )}
-
-                          <div className="min-w-0">
-                            <Link
-                              href={`/reviews/song/${encodeURIComponent(
-                                song.itunesId
-                              )}`}
-                              className="block truncate text-sm font-bold text-[#F8FAFC] transition hover:text-[#38BDF8]"
-                            >
-                              {song.title}
-                            </Link>
-                            <p className="truncate text-xs text-[#CBD5E1]/75">
-                              {song.artist}
-                              {song.comment && (
-                                <span className="text-[#CBD5E1]/55">
-                                  {" "}
-                                  — {song.comment}
-                                </span>
-                              )}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-2">
-                          {canEditSong && (
-                            <button
-                              type="button"
-                              onClick={() => handleEditReview(song)}
-                              title="Edit score"
-                              className="rounded-lg p-1.5 text-[#A5B4FC]/60 transition hover:bg-violet-500/15 hover:text-white"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                          <span className="font-telemetry rounded-xl border border-violet-500/20 bg-[#090914]/60 px-2.5 py-1 text-xs font-black text-[#F8FAFC]">
-                            {song.overallRating.toFixed(1)}
-                            <span className="text-[10px] font-semibold text-[#A5B4FC]">
-                              /10
+                        <button
+                          type="button"
+                          onClick={() => toggleArtistSection(group.key)}
+                          className="flex w-full items-center justify-between border-b border-violet-500/[0.1] px-5 py-3 text-left transition hover:bg-violet-500/[0.04]"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-headline text-sm text-[#F8FAFC]">
+                              {group.artist}
                             </span>
-                          </span>
-                        </div>
+                            <span className="font-telemetry text-xs text-[#A5B4FC]/80">
+                              ({group.songs.length})
+                            </span>
+                          </div>
+                          {isCollapsed ? (
+                            <ChevronDown className="h-4 w-4 text-[#A5B4FC]" />
+                          ) : (
+                            <ChevronUp className="h-4 w-4 text-[#A5B4FC]" />
+                          )}
+                        </button>
+
+                        {!isCollapsed && (
+                          <div className="divide-y divide-violet-500/[0.1]">
+                            {group.songs.map((song) => {
+                              const isPlaying = playingSongId === song.itunesId;
+                              return (
+                                <div
+                                  key={song.id}
+                                  className="flex items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-violet-500/[0.04]"
+                                >
+                                  <div className="flex min-w-0 items-center gap-3.5">
+                                    {song.previewUrl ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          toggleSongPreview(
+                                            song.itunesId,
+                                            song.previewUrl!
+                                          )
+                                        }
+                                        title={
+                                          isPlaying
+                                            ? "Pause 30s preview"
+                                            : "Play 30s preview"
+                                        }
+                                        className="group/art relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-white/10"
+                                      >
+                                        {song.artworkUrl ? (
+                                          <img
+                                            src={song.artworkUrl}
+                                            alt={song.title}
+                                            className="h-full w-full object-cover"
+                                          />
+                                        ) : (
+                                          <div className="flex h-full w-full items-center justify-center bg-violet-500/20">
+                                            <Music2 className="h-4 w-4 text-[#A5B4FC]" />
+                                          </div>
+                                        )}
+                                        <span
+                                          className={`absolute inset-0 flex items-center justify-center bg-black/50 text-white transition ${
+                                            isPlaying
+                                              ? "opacity-100"
+                                              : "opacity-0 group-hover/art:opacity-100"
+                                          }`}
+                                        >
+                                          {isPlaying ? (
+                                            <Pause className="h-4 w-4 fill-current" />
+                                          ) : (
+                                            <Play className="h-4 w-4 fill-current" />
+                                          )}
+                                        </span>
+                                      </button>
+                                    ) : song.artworkUrl ? (
+                                      <img
+                                        src={song.artworkUrl}
+                                        alt={song.title}
+                                        className="h-11 w-11 shrink-0 rounded-lg border border-white/10 object-cover"
+                                      />
+                                    ) : (
+                                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-violet-500/20">
+                                        <Music2 className="h-4 w-4 text-[#A5B4FC]" />
+                                      </div>
+                                    )}
+
+                                    <div className="min-w-0">
+                                      <Link
+                                        href={`/reviews/song/${encodeURIComponent(
+                                          song.itunesId
+                                        )}`}
+                                        className="block truncate text-sm font-bold text-[#F8FAFC] transition hover:text-[#38BDF8]"
+                                      >
+                                        {song.title}
+                                      </Link>
+                                      <p className="truncate text-xs text-[#CBD5E1]/75">
+                                        {song.artist}
+                                        {song.comment && (
+                                          <span className="text-[#CBD5E1]/55">
+                                            {" "}
+                                            — {song.comment}
+                                          </span>
+                                        )}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex shrink-0 items-center gap-2">
+                                    {isOwner && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleEditReview(song)}
+                                        title="Edit song review"
+                                        aria-label={`Edit ${song.title}`}
+                                        className="rounded-lg p-1.5 text-[#A5B4FC]/70 transition hover:bg-violet-500/15 hover:text-white"
+                                      >
+                                        <Pencil className="h-3.5 w-3.5" />
+                                      </button>
+                                    )}
+                                    <span className="font-telemetry rounded-xl border border-violet-500/20 bg-[#090914]/60 px-2.5 py-1 text-xs font-black text-[#F8FAFC]">
+                                      {song.overallRating.toFixed(1)}
+                                      <span className="text-[10px] font-semibold text-[#A5B4FC]">
+                                        /10
+                                      </span>
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     );
                   })}

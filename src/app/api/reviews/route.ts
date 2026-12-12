@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import type {
   AggregatedReviewItem,
   ListenerAvatar,
+  ReviewDTO,
   ReviewItemType,
 } from "@/lib/types";
 
@@ -20,6 +21,11 @@ function round1(val: number): number {
 export async function GET(req: NextRequest) {
   const itemTypeParam = req.nextUrl.searchParams.get("itemType");
   const sortParam = req.nextUrl.searchParams.get("sort") || "highest";
+  const queryParam = (req.nextUrl.searchParams.get("q") || "")
+    .trim()
+    .toLowerCase();
+  const includeReviews =
+    req.nextUrl.searchParams.get("includeReviews") === "true";
 
   const where: Record<string, unknown> = {};
   if (itemTypeParam === "album" || itemTypeParam === "song") {
@@ -63,6 +69,7 @@ export async function GET(req: NextRequest) {
     reviewCount: number;
     latestReviewAt: Date;
     reviewers: ListenerAvatar[];
+    reviews: ReviewDTO[];
     trackAgg: Map<
       string,
       { trackTitle: string; sum: number; count: number; trackNumber: number }
@@ -84,6 +91,7 @@ export async function GET(req: NextRequest) {
       reviewCount: 0,
       latestReviewAt: r.updatedAt,
       reviewers: [] as ListenerAvatar[],
+      reviews: [] as ReviewDTO[],
       trackAgg: new Map<
         string,
         { trackTitle: string; sum: number; count: number; trackNumber: number }
@@ -97,6 +105,9 @@ export async function GET(req: NextRequest) {
     }
     if (!existing.previewUrl && r.previewUrl) {
       existing.previewUrl = r.previewUrl;
+    }
+    if (includeReviews) {
+      existing.reviews.push(toReviewDTO(r));
     }
     if (!existing.reviewers.some((rev) => rev.id === r.member.id)) {
       existing.reviewers.push({
@@ -141,6 +152,7 @@ export async function GET(req: NextRequest) {
       reviewCount: 0,
       latestReviewAt: tr.review.updatedAt,
       reviewers: [] as ListenerAvatar[],
+      reviews: [] as ReviewDTO[],
       trackAgg: new Map(),
     };
 
@@ -148,6 +160,26 @@ export async function GET(req: NextRequest) {
     existing.reviewCount += 1;
     if (tr.review.updatedAt > existing.latestReviewAt) {
       existing.latestReviewAt = tr.review.updatedAt;
+    }
+    if (includeReviews) {
+      existing.reviews.push(
+        toReviewDTO({
+          id: `track-${tr.id}`,
+          memberId: tr.review.memberId,
+          itemType: "song",
+          itunesId: tr.trackId,
+          title: tr.trackTitle,
+          artist: tr.review.artist,
+          artworkUrl: tr.review.artworkUrl,
+          previewUrl: null,
+          overallRating: tr.rating,
+          comment: tr.note || "",
+          createdAt: tr.review.createdAt,
+          updatedAt: tr.review.updatedAt,
+          member: tr.review.member,
+          trackRatings: [],
+        })
+      );
     }
     if (!existing.reviewers.some((rev) => rev.id === tr.review.member.id)) {
       existing.reviewers.push({
@@ -194,10 +226,25 @@ export async function GET(req: NextRequest) {
       latestReviewAt: g.latestReviewAt.toISOString(),
       standoutTrack,
       reviewers: g.reviewers,
+      ...(includeReviews
+        ? {
+            reviews: [...g.reviews].sort((a, b) =>
+              b.updatedAt.localeCompare(a.updatedAt)
+            ),
+          }
+        : {}),
     };
   });
 
-  items.sort((a, b) => {
+  const filteredItems = queryParam
+    ? items.filter(
+        (it) =>
+          it.title.toLowerCase().includes(queryParam) ||
+          it.artist.toLowerCase().includes(queryParam)
+      )
+    : items;
+
+  filteredItems.sort((a, b) => {
     if (sortParam === "most_reviewed") {
       return (
         b.reviewCount - a.reviewCount ||
@@ -215,7 +262,7 @@ export async function GET(req: NextRequest) {
     );
   });
 
-  return NextResponse.json({ items });
+  return NextResponse.json({ items: filteredItems });
 }
 
 interface TrackRatingPayload {
@@ -418,6 +465,23 @@ export async function POST(req: NextRequest) {
             });
           }
         }
+      }
+
+      // Also sync standalone song updates back to any matching AlbumTrackRating rows for this member
+      if (itemType === "song") {
+        await tx.albumTrackRating.updateMany({
+          where: {
+            trackId: itunesId,
+            review: {
+              memberId: sessionMember.id,
+              itemType: "album",
+            },
+          },
+          data: {
+            rating: cleanOverall,
+            ...(comment ? { note: comment.slice(0, 140) } : {}),
+          },
+        });
       }
 
       return savedAlbumOrSong;
