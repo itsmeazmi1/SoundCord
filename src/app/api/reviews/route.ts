@@ -364,52 +364,34 @@ export async function POST(req: NextRequest) {
             }))
         : [];
 
-    const saved = await prisma.$transaction(async (tx) => {
-      const existing = await tx.review.findUnique({
-        where: {
-          memberId_itemType_itunesId: {
-            memberId: sessionMember.id,
-            itemType,
-            itunesId,
-          },
+    const existing = await prisma.review.findUnique({
+      where: {
+        memberId_itemType_itunesId: {
+          memberId: sessionMember.id,
+          itemType,
+          itunesId,
         },
-        select: { id: true },
-      });
+      },
+      select: { id: true },
+    });
 
-      const dbTrackRows = validTrackRatings.map((tr) => ({
-        trackNumber: tr.trackNumber,
-        trackId: tr.trackId,
-        trackTitle: tr.trackTitle,
-        rating: tr.rating,
-        note: tr.note,
-      }));
+    const dbTrackRows = validTrackRatings.map((tr) => ({
+      trackNumber: tr.trackNumber,
+      trackId: tr.trackId,
+      trackTitle: tr.trackTitle,
+      rating: tr.rating,
+      note: tr.note,
+    }));
 
-      const savedAlbumOrSong = existing
-        ? await (async () => {
-            await tx.albumTrackRating.deleteMany({
-              where: { reviewId: existing.id },
-            });
-            return tx.review.update({
-              where: { id: existing.id },
-              data: {
-                title,
-                artist,
-                artworkUrl,
-                previewUrl,
-                overallRating: cleanOverall,
-                comment,
-                trackRatings: {
-                  create: dbTrackRows,
-                },
-              },
-              include: REVIEW_INCLUDE,
-            });
-          })()
-        : await tx.review.create({
+    const saved = await prisma.$transaction(
+      async (tx) => {
+        if (existing) {
+          await tx.albumTrackRating.deleteMany({
+            where: { reviewId: existing.id },
+          });
+          return tx.review.update({
+            where: { id: existing.id },
             data: {
-              memberId: sessionMember.id,
-              itemType,
-              itunesId,
               title,
               artist,
               artworkUrl,
@@ -422,70 +404,112 @@ export async function POST(req: NextRequest) {
             },
             include: REVIEW_INCLUDE,
           });
+        }
 
-      // Also sync scored album tracks directly into Song reviews so they appear in Songs tab
-      if (itemType === "album" && validTrackRatings.length > 0) {
-        for (const tr of validTrackRatings) {
-          const existingSong = await tx.review.findUnique({
-            where: {
-              memberId_itemType_itunesId: {
-                memberId: sessionMember.id,
-                itemType: "song",
-                itunesId: tr.trackId,
-              },
+        return tx.review.create({
+          data: {
+            memberId: sessionMember.id,
+            itemType,
+            itunesId,
+            title,
+            artist,
+            artworkUrl,
+            previewUrl,
+            overallRating: cleanOverall,
+            comment,
+            trackRatings: {
+              create: dbTrackRows,
             },
-            select: { id: true, comment: true, previewUrl: true },
-          });
+          },
+          include: REVIEW_INCLUDE,
+        });
+      },
+      { maxWait: 10000, timeout: 25000 }
+    );
 
-          if (existingSong) {
-            await tx.review.update({
-              where: { id: existingSong.id },
+    // Sync scored album tracks into Song reviews in bulk so search & individual song pages stay up to date
+    if (itemType === "album" && validTrackRatings.length > 0) {
+      const trackIds = Array.from(
+        new Set(validTrackRatings.map((tr) => tr.trackId))
+      );
+      const existingSongs = await prisma.review.findMany({
+        where: {
+          memberId: sessionMember.id,
+          itemType: "song",
+          itunesId: { in: trackIds },
+        },
+        select: { id: true, itunesId: true, comment: true, previewUrl: true },
+      });
+
+      const existingMap = new Map(existingSongs.map((s) => [s.itunesId, s]));
+      const toCreate: {
+        memberId: string;
+        itemType: string;
+        itunesId: string;
+        title: string;
+        artist: string;
+        artworkUrl: string;
+        previewUrl: string | null;
+        overallRating: number;
+        comment: string;
+      }[] = [];
+      const toUpdate: Promise<unknown>[] = [];
+
+      for (const tr of validTrackRatings) {
+        const match = existingMap.get(tr.trackId);
+        if (match) {
+          toUpdate.push(
+            prisma.review.update({
+              where: { id: match.id },
               data: {
                 title: tr.trackTitle,
                 artist,
                 artworkUrl,
-                previewUrl: tr.previewUrl || existingSong.previewUrl,
+                previewUrl: tr.previewUrl || match.previewUrl,
                 overallRating: tr.rating,
-                comment: tr.note ?? existingSong.comment,
+                comment: tr.note ?? match.comment,
               },
-            });
-          } else {
-            await tx.review.create({
-              data: {
-                memberId: sessionMember.id,
-                itemType: "song",
-                itunesId: tr.trackId,
-                title: tr.trackTitle,
-                artist,
-                artworkUrl,
-                previewUrl: tr.previewUrl,
-                overallRating: tr.rating,
-                comment: tr.note || "",
-              },
-            });
-          }
+            })
+          );
+        } else {
+          toCreate.push({
+            memberId: sessionMember.id,
+            itemType: "song",
+            itunesId: tr.trackId,
+            title: tr.trackTitle,
+            artist,
+            artworkUrl,
+            previewUrl: tr.previewUrl,
+            overallRating: tr.rating,
+            comment: tr.note || "",
+          });
         }
       }
 
-      // Also sync standalone song updates back to any matching AlbumTrackRating rows for this member
-      if (itemType === "song") {
-        await tx.albumTrackRating.updateMany({
-          where: {
-            trackId: itunesId,
-            review: {
-              memberId: sessionMember.id,
-              itemType: "album",
-            },
-          },
-          data: {
-            rating: cleanOverall,
-            ...(comment ? { note: comment.slice(0, 140) } : {}),
-          },
-        });
-      }
+      await Promise.all([
+        toCreate.length > 0
+          ? prisma.review.createMany({ data: toCreate, skipDuplicates: true })
+          : Promise.resolve(),
+        ...toUpdate,
+      ]);
+    }
 
-      return savedAlbumOrSong;
-    });
+    // Sync standalone song updates back to any matching AlbumTrackRating rows for this member
+    if (itemType === "song") {
+      await prisma.albumTrackRating.updateMany({
+        where: {
+          trackId: itunesId,
+          review: {
+            memberId: sessionMember.id,
+            itemType: "album",
+          },
+        },
+        data: {
+          rating: cleanOverall,
+          ...(comment ? { note: comment.slice(0, 140) } : {}),
+        },
+      });
+    }
 
     return NextResponse.json({ review: toReviewDTO(saved) }, { status: 201 });
   } catch (err) {
