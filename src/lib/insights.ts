@@ -128,46 +128,72 @@ export function computeServerInsights(
       artistScores.set(key, existing);
     });
 
-    // Aggregate top tracks
+    // Aggregate top tracks using actual per-track play counts when available
+    // (avoid double-counting when r.topTrack appears in topTracksJson with its real track artist)
     const parsedTracks = safeParseJson<TopTrackEntry[]>(r.topTracksJson, []);
-    const seenTracksInRecap = new Set<string>();
-    const primaryTrackKey = `${r.topTrack.trim().toLowerCase()}::${r.topArtist.trim().toLowerCase()}`;
-    if (r.topTrack.trim()) {
-      seenTracksInRecap.add(primaryTrackKey);
-      const existing = trackScores.get(primaryTrackKey) ?? {
-        title: r.topTrack.trim(),
-        artist: r.topArtist.trim(),
-        score: 0,
-        mentions: 0,
-      };
-      existing.score += 100 + Math.round(r.totalStreams / 15);
-      existing.mentions += 1;
-      trackScores.set(primaryTrackKey, existing);
+    const recapTracks: TopTrackEntry[] = [];
+    const seenTrackTitlesInRecap = new Set<string>();
+
+    for (const t of parsedTracks) {
+      const title = t.title?.trim();
+      if (!title) continue;
+      const normTitle = title.toLowerCase();
+      if (seenTrackTitlesInRecap.has(normTitle)) continue;
+      seenTrackTitlesInRecap.add(normTitle);
+      recapTracks.push({
+        title,
+        artist: t.artist?.trim() || r.topArtist.trim(),
+        streams: t.streams,
+      });
     }
 
-    parsedTracks.forEach((t, idx) => {
-      const key = `${t.title?.trim().toLowerCase()}::${t.artist?.trim().toLowerCase()}`;
-      if (!t.title?.trim() || seenTracksInRecap.has(key)) return;
-      seenTracksInRecap.add(key);
+    const primaryTitle = r.topTrack.trim();
+    if (primaryTitle && !seenTrackTitlesInRecap.has(primaryTitle.toLowerCase())) {
+      recapTracks.unshift({
+        title: primaryTitle,
+        artist: r.topArtist.trim(),
+      });
+    }
+
+    recapTracks.forEach((t, idx) => {
+      const title = t.title.trim();
+      const artist = (t.artist || r.topArtist).trim();
+      const key = `${title.toLowerCase()}::${artist.toLowerCase()}`;
       const existing = trackScores.get(key) ?? {
-        title: t.title.trim(),
-        artist: t.artist?.trim() || r.topArtist.trim(),
+        title,
+        artist,
         score: 0,
         mentions: 0,
       };
-      existing.score += Math.max(20, 70 - idx * 10);
+      const trackWeight =
+        typeof t.streams === "number" && t.streams > 0
+          ? t.streams
+          : idx === 0
+            ? Math.max(5, Math.round(r.totalStreams / 50))
+            : Math.max(2, 5 - idx);
+      existing.score += trackWeight;
       existing.mentions += 1;
       trackScores.set(key, existing);
     });
 
-    // Aggregate genres
+    // Aggregate genres (merge formatting variants such as "K-Pop" and "kpop")
     const parsedGenres = safeParseJson<string[]>(r.genresJson, []);
     const allGenres = Array.from(new Set([r.topGenre, ...parsedGenres].filter(Boolean)));
+    const primaryGenreKey = r.topGenre.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const seenGenreKeysInRecap = new Set<string>();
     for (const g of allGenres) {
-      const key = g.trim().toLowerCase();
-      if (!key) continue;
-      const existing = genreCounts.get(key) ?? { name: g.trim(), count: 0 };
-      existing.count += g.trim().toLowerCase() === r.topGenre.trim().toLowerCase() ? 2 : 1;
+      const cleanName = g.trim();
+      const key = cleanName.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (!key || seenGenreKeysInRecap.has(key)) continue;
+      seenGenreKeysInRecap.add(key);
+      const existing = genreCounts.get(key) ?? { name: cleanName, count: 0 };
+      if (
+        existing.name === existing.name.toLowerCase() &&
+        cleanName !== cleanName.toLowerCase()
+      ) {
+        existing.name = cleanName;
+      }
+      existing.count += key === primaryGenreKey ? 2 : 1;
       genreCounts.set(key, existing);
     }
 
@@ -195,7 +221,7 @@ export function computeServerInsights(
     .slice(0, 6);
 
   const topTracksChart = Array.from(trackScores.values())
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score || b.mentions - a.mentions)
     .slice(0, 6);
 
   const totalGenreWeight = Array.from(genreCounts.values()).reduce((sum, g) => sum + g.count, 0) || 1;
