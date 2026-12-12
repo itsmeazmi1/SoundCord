@@ -76,7 +76,7 @@ export function AppShell({
               </div>
               <div>
                 <span className="font-headline block text-base uppercase text-white">
-                  SoundCord
+                  RecapPium
                 </span>
                 <span className="block text-[11px] font-medium text-zinc-400">
                   #music-recaps archive
@@ -184,7 +184,7 @@ export function AppShell({
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blurple to-spotify text-white">
                   <AudioWaveform className="h-4 w-4" />
                 </div>
-                <span className="text-sm font-extrabold text-white">SoundCord</span>
+                <span className="text-sm font-extrabold text-white">RecapPium</span>
               </Link>
               <div className="hidden items-center gap-2 text-xs text-zinc-400 lg:flex">
                 <span className="inline-block h-2 w-2 rounded-full bg-spotify" />

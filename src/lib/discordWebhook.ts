@@ -100,7 +100,7 @@ export async function sendRecapDiscordWebhook(
       descriptionParts.push(`> "${recap.caption}"`);
     }
     descriptionParts.push(
-      `🔗 [Open recap on SoundCord to react & comment](${recapLink})`
+      `🔗 [Open recap on RecapPium to react & comment](${recapLink})`
     );
 
     const embed: Record<string, unknown> = {
@@ -131,7 +131,7 @@ export async function sendRecapDiscordWebhook(
       ],
       timestamp: recap.createdAt.toISOString(),
       footer: {
-        text: "SoundCord • #music-recaps",
+        text: "RecapPium • #music-recaps",
       },
     };
 

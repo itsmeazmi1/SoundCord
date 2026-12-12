@@ -2,8 +2,8 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
 
-export const SESSION_COOKIE_NAME = "soundcord_session";
-export const OAUTH_STATE_COOKIE_NAME = "soundcord_oauth_state";
+export const SESSION_COOKIE_NAME = "recappium_session";
+export const OAUTH_STATE_COOKIE_NAME = "recappium_oauth_state";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days
 
 function getEncryptionKey(): Buffer {

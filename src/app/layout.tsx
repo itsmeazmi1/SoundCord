@@ -22,7 +22,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SoundCord • Discord Music Recap Archive",
+  title: "RecapPium • Discord Music Recap Archive",
   description:
     "Upload, archive, and compare weekly & monthly Tunesimo and stats.fm listening recaps with your Discord community.",
 };

@@ -112,7 +112,7 @@ async function queryMusicBrainzCatalog(
     )}&fmt=json&limit=8`;
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "SoundCordRecapArchive/1.0 (https://localhost:3000)",
+        "User-Agent": "RecapPiumArchive/1.0 (https://recappium.vercel.app)",
         Accept: "application/json",
       },
       signal: AbortSignal.timeout(4500),
