@@ -28,6 +28,7 @@ model Member {
   recaps           Recap[]
   reactions        Reaction[]
   comments         Comment[]
+  reviews          Review[]
 }
 
 model Recap {
@@ -79,4 +80,37 @@ model Comment {
   member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
   content   String
   createdAt DateTime @default(now())
+}
+
+model Review {
+  id            String             @id @default(cuid())
+  memberId      String
+  member        Member             @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  itemType      String             // "album" | "song"
+  itunesId      String
+  title         String
+  artist        String
+  artworkUrl    String
+  previewUrl    String?
+  overallRating Float
+  comment       String             @default("")
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  trackRatings  AlbumTrackRating[]
+
+  @@unique([memberId, itemType, itunesId])
+  @@index([itemType, itunesId])
+}
+
+model AlbumTrackRating {
+  id          String  @id @default(cuid())
+  reviewId    String
+  review      Review  @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  trackNumber Int
+  trackId     String
+  trackTitle  String
+  rating      Float
+  note        String?
+
+  @@index([reviewId])
 }

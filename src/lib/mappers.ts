@@ -7,6 +7,8 @@ import type {
   Platform,
   ReactionSummary,
   RecapDTO,
+  ReviewDTO,
+  ReviewItemType,
   SocialLinks,
   Timeframe,
   TopArtistEntry,
@@ -176,5 +178,55 @@ export function toRecapDTO(
     createdAt: recap.createdAt.toISOString(),
     reactions: buildReactionSummaries(recap.reactions, currentMemberId),
     comments,
+  };
+}
+
+export function toReviewDTO(review: {
+  id: string;
+  memberId: string;
+  itemType: string;
+  itunesId: string;
+  title: string;
+  artist: string;
+  artworkUrl: string;
+  previewUrl: string | null;
+  overallRating: number;
+  comment: string;
+  createdAt: Date;
+  updatedAt: Date;
+  member: MemberRowForSummary;
+  trackRatings: {
+    id: string;
+    trackNumber: number;
+    trackId: string;
+    trackTitle: string;
+    rating: number;
+    note: string | null;
+  }[];
+}): ReviewDTO {
+  return {
+    id: review.id,
+    memberId: review.memberId,
+    member: toMemberSummary(review.member),
+    itemType: (review.itemType === "album" ? "album" : "song") as ReviewItemType,
+    itunesId: review.itunesId,
+    title: review.title,
+    artist: review.artist,
+    artworkUrl: review.artworkUrl,
+    previewUrl: review.previewUrl,
+    overallRating: review.overallRating,
+    comment: review.comment,
+    createdAt: review.createdAt.toISOString(),
+    updatedAt: review.updatedAt.toISOString(),
+    trackRatings: [...review.trackRatings]
+      .sort((a, b) => a.trackNumber - b.trackNumber)
+      .map((tr) => ({
+        id: tr.id,
+        trackNumber: tr.trackNumber,
+        trackId: tr.trackId,
+        trackTitle: tr.trackTitle,
+        rating: tr.rating,
+        note: tr.note,
+      })),
   };
 }

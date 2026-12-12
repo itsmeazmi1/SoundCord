@@ -185,3 +185,53 @@ export interface MusicTwinResult {
   memberATopGenres: string[];
   memberBTopGenres: string[];
 }
+
+export type ReviewItemType = "album" | "song";
+
+export interface TrackRatingDTO {
+  id: string;
+  trackNumber: number;
+  trackId: string;
+  trackTitle: string;
+  rating: number;
+  note: string | null;
+}
+
+export interface ReviewDTO {
+  id: string;
+  memberId: string;
+  member: MemberSummary;
+  itemType: ReviewItemType;
+  itunesId: string;
+  title: string;
+  artist: string;
+  artworkUrl: string;
+  previewUrl: string | null;
+  overallRating: number;
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+  trackRatings: TrackRatingDTO[];
+}
+
+export interface AggregatedReviewItem {
+  itemType: ReviewItemType;
+  itunesId: string;
+  title: string;
+  artist: string;
+  artworkUrl: string;
+  previewUrl: string | null;
+  serverAverage: number;
+  reviewCount: number;
+  latestReviewAt: string;
+  standoutTrack?: { trackTitle: string; averageRating: number } | null;
+  reviewers: ListenerAvatar[];
+}
+
+export interface AlbumTrackLeaderboardEntry {
+  trackNumber: number;
+  trackId: string;
+  trackTitle: string;
+  averageRating: number;
+  ratingCount: number;
+}

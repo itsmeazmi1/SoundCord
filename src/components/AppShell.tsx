@@ -8,6 +8,7 @@ import {
   Flame,
   LogOut,
   PlusCircle,
+  Star,
   Trophy,
   User,
   Users,
@@ -19,6 +20,7 @@ import { RecapPiumBrandMark } from "./MicroEffects";
 const NAV_ITEMS = [
   { href: "/", label: "Server Feed", icon: Flame },
   { href: "/leaderboards", label: "Leaderboards", icon: Trophy },
+  { href: "/reviews", label: "Reviews", icon: Star },
   { href: "/members", label: "Members", icon: Users },
   { href: "/upload", label: "Upload", icon: PlusCircle },
 ];
