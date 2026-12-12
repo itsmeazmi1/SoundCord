@@ -188,20 +188,20 @@ export default function ReviewDetailPage({
         ) : (
           <>
             {/* Release Hero Spotlight */}
-            <section className="glass-card relative overflow-hidden rounded-3xl p-6 sm:p-8">
+            <section className="glass-card relative overflow-hidden rounded-3xl p-4 sm:p-6 md:p-8">
               <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#8B5CF6]/20 blur-3xl" />
               <div className="pointer-events-none absolute -right-24 -top-16 h-64 w-64 rounded-full bg-[#3B82F6]/20 blur-3xl" />
-              <MusicWatermark variant="wave" className="absolute right-4 top-3 h-20 w-40" />
+              <MusicWatermark variant="wave" className="absolute right-4 top-3 hidden h-20 w-40 sm:block" />
 
               <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-                <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
                   <div className="relative shrink-0 self-start">
                     <SpinningVinylRing
-                      sizeClass="h-32 w-32 sm:h-36 sm:w-36"
-                      className="absolute -right-8 top-0 opacity-90"
+                      sizeClass="h-24 w-24 sm:h-36 sm:w-36"
+                      className="absolute -right-6 top-0 opacity-90 sm:-right-8"
                     />
                     {detail.item.artworkUrl ? (
-                      <div className="cd-sleeve relative z-10 h-32 w-32 sm:h-36 sm:w-36">
+                      <div className="cd-sleeve relative z-10 h-24 w-24 sm:h-36 sm:w-36">
                         <img
                           src={detail.item.artworkUrl}
                           alt={detail.item.title}
@@ -209,13 +209,13 @@ export default function ReviewDetailPage({
                         />
                       </div>
                     ) : (
-                      <div className="cd-sleeve relative z-10 flex h-32 w-32 items-center justify-center bg-violet-500/20 sm:h-36 sm:w-36">
-                        <Disc3 className="h-12 w-12 text-[#A5B4FC]" />
+                      <div className="cd-sleeve relative z-10 flex h-24 w-24 items-center justify-center bg-violet-500/20 sm:h-36 sm:w-36">
+                        <Disc3 className="h-10 w-10 text-[#A5B4FC] sm:h-12 sm:w-12" />
                       </div>
                     )}
                   </div>
 
-                  <div className="space-y-2 sm:pl-6">
+                  <div className="min-w-0 space-y-2 sm:pl-6">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-400/10 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#38BDF8]">
                       {detail.item.itemType === "album" ? (
                         <Disc3 className="h-3 w-3" />
@@ -292,7 +292,7 @@ export default function ReviewDetailPage({
 
             {/* Album Server Track-by-Track Leaderboard */}
             {detail.item.itemType === "album" && detail.trackLeaderboard.length > 0 && (
-              <section className="glass-card rounded-3xl p-6">
+              <section className="glass-card rounded-3xl p-4 sm:p-6">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <Music2 className="h-5 w-5 text-[#38BDF8]" />

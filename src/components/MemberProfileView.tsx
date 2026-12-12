@@ -394,7 +394,7 @@ export function MemberProfileView({
                   <button
                     type="button"
                     onClick={() => setEditProfileOpen(true)}
-                    className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-black/65 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-md transition hover:border-white/40 hover:bg-black/85"
+                    className="absolute right-3 top-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/20 bg-black/65 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-md transition hover:border-white/40 hover:bg-black/85 sm:right-4 sm:top-4 sm:px-3.5 sm:py-2"
                   >
                     <Pencil className="h-3.5 w-3.5" style={{ color: accentColor }} />
                     Edit Profile
@@ -402,20 +402,20 @@ export function MemberProfileView({
                 )}
               </div>
 
-              <div className="px-6 pb-6">
-                <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
-                  <div className="flex items-end gap-4">
+              <div className="px-4 pb-5 sm:px-6 sm:pb-6">
+                <div className="-mt-10 flex flex-col gap-3 sm:-mt-14 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
+                  <div className="flex min-w-0 items-end gap-3.5 sm:gap-4">
                     <img
                       src={profile.avatarUrl}
                       alt={profile.displayName}
-                      className="relative z-10 h-24 w-24 rounded-full object-cover sm:h-28 sm:w-28"
+                      className="relative z-10 h-20 w-20 shrink-0 rounded-full object-cover sm:h-28 sm:w-28"
                       style={{
                         boxShadow: `0 0 0 4px #111226, 0 0 0 7px ${accentColor}`,
                       }}
                     />
-                    <div className="pb-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h1 className="font-headline text-2xl text-white sm:text-3xl">
+                    <div className="min-w-0 pb-0.5 sm:pb-1">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <h1 className="font-headline truncate text-xl text-white sm:text-3xl">
                           {profile.displayName}
                         </h1>
                         <span className="rounded-lg bg-blurple/20 px-2.5 py-0.5 text-xs font-bold text-blurple-bright">
@@ -491,9 +491,9 @@ export function MemberProfileView({
                 </div>
 
                 {/* 3-Card Sound Identity Showcase */}
-                <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
+                <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
                   {/* 1. Profile Anthem */}
-                  <div className="group relative overflow-hidden rounded-2xl border border-violet-500/[0.18] bg-[#090914]/75 p-5">
+                  <div className="group relative overflow-hidden rounded-2xl border border-violet-500/[0.18] bg-[#090914]/75 p-4 sm:p-5">
                     <MusicWatermark variant="note" className="absolute -bottom-3 -right-2 h-20 w-20" />
                     <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#A78BFA]">
                       <Music2 className="h-3.5 w-3.5" />
@@ -572,7 +572,7 @@ export function MemberProfileView({
                   </div>
 
                   {/* 2. Favorite Artist */}
-                  <div className="relative overflow-hidden rounded-2xl border border-violet-500/[0.18] bg-[#090914]/75 p-5">
+                  <div className="relative overflow-hidden rounded-2xl border border-violet-500/[0.18] bg-[#090914]/75 p-4 sm:p-5">
                     <MusicWatermark variant="wave" className="absolute -bottom-2 -right-3 h-16 w-32" />
                     <span
                       className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider"
@@ -611,7 +611,7 @@ export function MemberProfileView({
                   </div>
 
                   {/* 3. Favorite Album */}
-                  <div className="relative overflow-hidden rounded-2xl border border-violet-500/[0.18] bg-[#090914]/75 p-5">
+                  <div className="relative overflow-hidden rounded-2xl border border-violet-500/[0.18] bg-[#090914]/75 p-4 sm:p-5">
                     <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#38BDF8]">
                       <Disc3 className="h-3.5 w-3.5" />
                       Favorite Album
@@ -651,43 +651,43 @@ export function MemberProfileView({
                 </div>
 
                 {/* Stats Grid */}
-                <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-4">
+                <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:grid-cols-4 sm:gap-4">
+                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-3.5 sm:p-4">
                     <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[#A5B4FC]">
                       <Clock className="h-3.5 w-3.5 text-[#8B5CF6]" />
                       Archived Mins
                     </span>
-                    <p className="font-telemetry mt-1 text-xl font-black text-[#38BDF8]">
+                    <p className="font-telemetry mt-1 text-lg font-black text-[#38BDF8] sm:text-xl">
                       {profile.stats.totalMinutes.toLocaleString()} MIN
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-4">
+                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-3.5 sm:p-4">
                     <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[#A5B4FC]">
                       <Headphones className="h-3.5 w-3.5 text-[#3B82F6]" />
                       Total Streams
                     </span>
-                    <p className="font-telemetry mt-1 text-xl font-black text-[#F8FAFC]">
+                    <p className="font-telemetry mt-1 text-lg font-black text-[#F8FAFC] sm:text-xl">
                       {profile.stats.totalStreams.toLocaleString()}x
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-4">
+                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-3.5 sm:p-4">
                     <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[#A5B4FC]">
                       <Disc3 className="h-3.5 w-3.5 text-[#38BDF8]" />
                       Recaps
                     </span>
-                    <p className="font-telemetry mt-1 text-xl font-black text-[#F8FAFC]">
+                    <p className="font-telemetry mt-1 text-lg font-black text-[#F8FAFC] sm:text-xl">
                       {profile.stats.totalRecaps}
                     </p>
                     <p className="font-telemetry text-[11px] text-[#A5B4FC]/75">
                       {profile.stats.weeklyCount}W / {profile.stats.monthlyCount}M
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-4">
+                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-3.5 sm:p-4">
                     <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[#A5B4FC]">
                       <Flame className="h-3.5 w-3.5 text-[#A78BFA]" />
                       Reactions
                     </span>
-                    <p className="font-telemetry mt-1 text-xl font-black text-[#F8FAFC]">
+                    <p className="font-telemetry mt-1 text-lg font-black text-[#F8FAFC] sm:text-xl">
                       {profile.stats.reactionsReceived}
                     </p>
                   </div>

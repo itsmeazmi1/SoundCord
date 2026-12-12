@@ -1180,11 +1180,11 @@ export function UploadModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-2 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="glass-card relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#18181b] p-6"
+        className="glass-card relative max-h-[90vh] w-[95vw] max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#18181b] p-4 sm:w-full sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -1290,11 +1290,11 @@ export function EditRecapModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-2 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="glass-card relative w-full max-w-lg rounded-2xl border border-white/10 bg-[#18181b] p-6"
+        className="glass-card relative max-h-[90vh] w-[95vw] max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#18181b] p-4 sm:w-full sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <button

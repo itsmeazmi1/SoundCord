@@ -179,42 +179,42 @@ export default function MemberReviewsPage({
         ) : (
           <>
             {/* Clean Reviewer Summary Header */}
-            <section className="glass-card rounded-3xl p-6">
+            <section className="glass-card rounded-3xl p-4 sm:p-6">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div className="flex items-center gap-4">
+                <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
                   <img
                     src={data.member.avatarUrl}
                     alt={data.member.displayName}
-                    className="h-14 w-14 rounded-full object-cover"
+                    className="h-12 w-12 shrink-0 rounded-full object-cover sm:h-14 sm:w-14"
                     style={{
                       boxShadow: `0 0 0 2px #111226, 0 0 0 4px ${
                         data.member.accentColor || "#8B5CF6"
                       }`,
                     }}
                   />
-                  <div>
+                  <div className="min-w-0">
                     <Link
                       href={`/profile/${
                         data.member.discordId || data.member.id
                       }`}
-                      className="font-headline text-xl text-[#F8FAFC] transition hover:text-[#38BDF8] sm:text-2xl"
+                      className="font-headline block truncate text-lg text-[#F8FAFC] transition hover:text-[#38BDF8] sm:text-2xl"
                     >
                       {data.member.displayName}
                     </Link>
-                    <p className="mt-0.5 text-xs text-[#CBD5E1]/80">
+                    <p className="mt-0.5 truncate text-xs text-[#CBD5E1]/80">
                       @{data.member.username} • {data.stats.totalReviews}{" "}
                       {data.stats.totalReviews === 1 ? "Review" : "Reviews"}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
                   {artistOptions.length > 0 && (
                     <select
                       value={selectedArtist}
                       onChange={(e) => setSelectedArtist(e.target.value)}
                       aria-label="Filter reviews by artist"
-                      className="rounded-xl border border-violet-500/20 bg-[#090914]/80 px-3.5 py-2 text-xs font-semibold text-[#F8FAFC] outline-none transition focus:border-[#38BDF8]/50"
+                      className="w-full min-w-0 rounded-xl border border-violet-500/20 bg-[#090914]/80 px-3.5 py-2 text-base font-semibold text-[#F8FAFC] outline-none transition focus:border-[#38BDF8]/50 sm:w-auto sm:text-xs"
                     >
                       <option value="all" className="bg-[#111226]">
                         All Artists ({artistOptions.length})
@@ -235,7 +235,7 @@ export default function MemberReviewsPage({
                     <button
                       type="button"
                       onClick={handleOpenNewReview}
-                      className="btn-primary-gradient inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold uppercase"
+                      className="btn-primary-gradient inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold uppercase sm:w-auto"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Write a Review

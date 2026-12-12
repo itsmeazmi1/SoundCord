@@ -29,7 +29,7 @@ export default function MembersDirectoryPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <section className="rounded-3xl border border-white/[0.08] bg-gradient-to-r from-[#191a24] to-[#141a17] p-6">
+        <section className="rounded-3xl border border-white/[0.08] bg-gradient-to-r from-[#191a24] to-[#141a17] p-4 sm:p-6">
           <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-blurple/15 px-3 py-1 text-xs font-bold text-blurple-bright">
             <Users className="h-3.5 w-3.5" />
             Discord Community Roster

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans, Syne } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthContext";
@@ -21,6 +21,11 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   title: "RecapPium • Discord Music Recap Archive",
   description:
@@ -35,9 +40,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${syne.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark`}
+      className={`${syne.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark overflow-x-hidden`}
     >
-      <body className="min-h-screen bg-[#090914] font-sans text-[#F8FAFC] antialiased">
+      <body className="min-h-screen overflow-x-hidden bg-[#090914] font-sans text-[#F8FAFC] antialiased">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

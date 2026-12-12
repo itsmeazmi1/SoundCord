@@ -32,8 +32,8 @@ export function WeekTabs({
   if (weeks.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-violet-500/[0.14] pt-3">
-      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#A5B4FC]">
+    <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto border-t border-violet-500/[0.14] pt-3 sm:flex-wrap sm:overflow-visible">
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-[#A5B4FC]">
         <Calendar className="h-3.5 w-3.5 text-[#38BDF8]" />
         <span className="font-headline uppercase text-[#F8FAFC]">
           {getMonthYearDisplay(activeYm)}
@@ -43,7 +43,7 @@ export function WeekTabs({
       <button
         type="button"
         onClick={() => onSelectWeek("all")}
-        className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+        className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:py-1 ${
           weekNumber === "all"
             ? "btn-primary-gradient border-transparent"
             : "border-violet-500/20 bg-[#090914]/60 text-[#CBD5E1] hover:border-violet-400/40 hover:text-white"
@@ -62,7 +62,7 @@ export function WeekTabs({
               type="button"
               disabled
               title={`Locked — unlocks on ${w.unlocksOnLabel}`}
-              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-violet-500/10 bg-[#090914]/40 px-3 py-1 text-xs font-medium text-slate-500 opacity-75"
+              className="inline-flex shrink-0 cursor-not-allowed items-center gap-1.5 whitespace-nowrap rounded-full border border-violet-500/10 bg-[#090914]/40 px-3 py-1.5 text-xs font-medium text-slate-500 opacity-75 sm:py-1"
             >
               <Lock className="h-3 w-3 shrink-0 text-slate-500" />
               <span className="font-telemetry">{w.tabLabel}</span>
@@ -75,7 +75,7 @@ export function WeekTabs({
 
         if (w.isCurrent) {
           return (
-            <div key={w.startDate} className="relative inline-flex">
+            <div key={w.startDate} className="relative inline-flex shrink-0">
               <span
                 aria-hidden="true"
                 className="glow-border-pulse pointer-events-none absolute -inset-[1.5px] rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#38BDF8] to-[#3B82F6] opacity-85 blur-[2px]"
@@ -83,7 +83,7 @@ export function WeekTabs({
               <button
                 type="button"
                 onClick={() => onSelectWeek(String(w.weekNumber))}
-                className={`relative inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
+                className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-bold transition sm:py-1 ${
                   active
                     ? "btn-primary-gradient border-transparent"
                     : "border-violet-400/45 bg-[#151732] text-[#A5B4FC] hover:bg-[#1b1e42] hover:text-white"
@@ -107,7 +107,7 @@ export function WeekTabs({
             key={w.startDate}
             type="button"
             onClick={() => onSelectWeek(String(w.weekNumber))}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+            className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:py-1 ${
               active
                 ? "btn-primary-gradient border-transparent"
                 : "border-violet-500/20 bg-[#090914]/60 text-[#CBD5E1] hover:border-violet-400/40 hover:text-white"

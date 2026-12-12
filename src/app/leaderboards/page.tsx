@@ -176,24 +176,24 @@ export default function LeaderboardsPage() {
     <AppShell>
       <div className="space-y-8">
         {/* Header + Scope Filters + Category Sub-Tabs */}
-        <section className="glass-card relative overflow-hidden space-y-4 rounded-3xl p-6 sm:p-7">
-          <MusicWatermark variant="wave" className="absolute right-4 top-2 h-20 w-40" />
+        <section className="glass-card relative space-y-4 overflow-hidden rounded-3xl p-4 sm:p-6 md:p-7">
+          <MusicWatermark variant="wave" className="absolute right-4 top-2 hidden h-20 w-40 sm:block" />
           <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
+            <div className="min-w-0">
               <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#A5B4FC]">
                 <Trophy className="h-3.5 w-3.5 text-[#38BDF8]" />
                 Server Wrapped &amp; Standings
               </div>
-              <h1 className="font-headline text-2xl uppercase text-[#F8FAFC] sm:text-3xl">
+              <h1 className="font-headline text-2xl uppercase text-[#F8FAFC] sm:text-3xl md:text-4xl">
                 Leaderboards &amp; Server Charts
               </h1>
-              <p className="mt-1 text-sm text-[#CBD5E1]">
+              <p className="mt-1 text-xs text-[#CBD5E1] sm:text-sm">
                 Showing <span className="font-semibold text-[#38BDF8]">{scopeLabel}</span> — live stats across Tunesimo &amp; stats.fm.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-violet-500/20 bg-[#090914]/80 p-1">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="no-scrollbar inline-flex w-full overflow-x-auto rounded-xl border border-violet-500/20 bg-[#090914]/80 p-1 sm:w-auto">
                 {(["all", "weekly", "monthly"] as const).map((tf) => (
                   <button
                     key={tf}
@@ -201,7 +201,7 @@ export default function LeaderboardsPage() {
                       setTimeframe(tf);
                       if (tf !== "weekly") setWeekNumber("all");
                     }}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize transition ${
+                    className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold capitalize transition sm:flex-initial ${
                       timeframe === tf
                         ? "btn-primary-gradient"
                         : "text-[#CBD5E1]/75 hover:text-white"
@@ -219,7 +219,7 @@ export default function LeaderboardsPage() {
                   setWeekNumber("all");
                 }}
                 aria-label="Filter insights by month"
-                className="rounded-xl border border-violet-500/20 bg-[#090914]/80 px-3 py-2 text-xs font-semibold text-[#F8FAFC] outline-none focus:border-[#8B5CF6]"
+                className="w-full min-w-0 rounded-xl border border-violet-500/20 bg-[#090914]/80 px-3 py-2 text-base font-semibold text-[#F8FAFC] outline-none focus:border-[#8B5CF6] sm:w-auto sm:text-xs"
               >
                 <option value="all">All Months</option>
                 {(insights?.availableMonths ?? []).map((m) => (
@@ -240,7 +240,7 @@ export default function LeaderboardsPage() {
           )}
 
           {/* 4 Category Sub-Tabs */}
-          <div className="flex flex-wrap gap-2 border-t border-violet-500/[0.14] pt-4">
+          <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto border-t border-violet-500/[0.14] pt-4 sm:flex-wrap sm:overflow-visible">
             {categoryTabs.map((tab, idx) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -249,7 +249,7 @@ export default function LeaderboardsPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-bold transition ${
+                  className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-bold transition sm:px-4 ${
                     isActive
                       ? "btn-primary-gradient border-transparent"
                       : "border-violet-500/20 bg-[#090914]/70 text-[#CBD5E1] hover:border-violet-400/40 hover:text-white"
@@ -522,11 +522,11 @@ export default function LeaderboardsPage() {
 
             {/* 2. TOP TRACKS TAB */}
             {activeTab === "tracks" && (
-              <section className="glass-card rounded-2xl p-6">
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+              <section className="glass-card rounded-2xl p-4 sm:p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
                   <div className="flex items-center gap-2.5">
-                    <Music2 className="h-5 w-5 text-[#A78BFA]" />
-                    <h2 className="font-headline text-lg uppercase text-[#F8FAFC]">
+                    <Music2 className="h-5 w-5 shrink-0 text-[#A78BFA]" />
+                    <h2 className="font-headline text-base uppercase text-[#F8FAFC] sm:text-lg">
                       Server Top Tracks (Combined Plays)
                     </h2>
                   </div>
@@ -550,14 +550,14 @@ export default function LeaderboardsPage() {
                       return (
                         <div
                           key={`${track.title}-${track.artist}-${idx}`}
-                          className={`group rounded-2xl border p-4 transition ${
+                          className={`group rounded-2xl border p-3.5 transition sm:p-4 ${
                             idx === 0
                               ? "border-violet-400/45 bg-gradient-to-r from-[#8B5CF6]/15 to-[#3B82F6]/10"
                               : "border-violet-500/[0.14] bg-[#090914]/55 hover:border-violet-400/35"
                           }`}
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-4">
-                            <div className="flex min-w-0 flex-1 items-center gap-4">
+                          <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-4">
                               <span
                                 className={`font-telemetry flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
                                   idx === 0
@@ -604,13 +604,15 @@ export default function LeaderboardsPage() {
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-4">
-                              <AvatarCluster listeners={track.listeners} />
+                            <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+                              <div className="hidden sm:block">
+                                <AvatarCluster listeners={track.listeners} />
+                              </div>
                               <div className="text-right">
-                                <span className="font-telemetry block text-sm font-black text-[#38BDF8]">
+                                <span className="font-telemetry block text-xs font-black text-[#38BDF8] sm:text-sm">
                                   {track.score.toLocaleString()} PLAYS
                                 </span>
-                                <span className="font-telemetry block text-[11px] text-[#A5B4FC]/80">
+                                <span className="font-telemetry block text-[10px] text-[#A5B4FC]/80 sm:text-[11px]">
                                   {track.mentions} recap{track.mentions === 1 ? "" : "s"}
                                 </span>
                               </div>
@@ -639,7 +641,7 @@ export default function LeaderboardsPage() {
             {activeTab === "minutes" && (
               <section className="space-y-6">
                 {podiumEntries.length > 0 && (
-                  <div className="grid grid-cols-1 gap-6 md:grid-cols-3 md:items-end">
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:items-end md:gap-6">
                     {podiumEntries.map((entry) => {
                       const isFirst = entry.rank === 1;
                       const isSecond = entry.rank === 2;
@@ -647,9 +649,9 @@ export default function LeaderboardsPage() {
                         <Link
                           key={entry.member.id}
                           href={`/profile/${entry.member.discordId || entry.member.id}`}
-                          className={`glass-card group relative flex flex-col items-center overflow-hidden rounded-3xl border p-6 text-center transition hover:-translate-y-1 ${
+                          className={`glass-card group relative flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border p-4 text-center transition hover:-translate-y-1 sm:p-6 ${
                             isFirst
-                              ? "border-violet-400/60 bg-gradient-to-b from-[#8B5CF6]/20 via-[#111226] to-[#3B82F6]/15 shadow-glowVioletBlue md:order-2 md:py-8"
+                              ? "order-first col-span-2 border-violet-400/60 bg-gradient-to-b from-[#8B5CF6]/20 via-[#111226] to-[#3B82F6]/15 shadow-glowVioletBlue md:order-2 md:col-span-1 md:py-8"
                               : isSecond
                                 ? "border-[#A5B4FC]/30 bg-[#111226]/90 md:order-1"
                                 : "border-[#38BDF8]/30 bg-[#111226]/90 md:order-3"
@@ -662,7 +664,7 @@ export default function LeaderboardsPage() {
                             />
                           )}
                           <span
-                            className={`font-headline mb-4 inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-xs uppercase ${
+                            className={`font-headline mb-3 inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs uppercase sm:mb-4 sm:px-3.5 ${
                               isFirst
                                 ? "btn-primary-gradient"
                                 : isSecond
@@ -676,7 +678,7 @@ export default function LeaderboardsPage() {
                           <div className="relative flex items-center justify-center">
                             {isFirst && (
                               <SpinningVinylRing
-                                sizeClass="h-28 w-28"
+                                sizeClass="h-24 w-24 sm:h-28 sm:w-28"
                                 className="absolute opacity-90"
                               />
                             )}
@@ -685,28 +687,28 @@ export default function LeaderboardsPage() {
                               alt={entry.member.displayName}
                               className={`relative z-10 rounded-full object-cover ring-4 ${
                                 isFirst
-                                  ? "h-20 w-20 ring-[#8B5CF6]"
-                                  : "h-16 w-16 ring-violet-500/30"
+                                  ? "h-16 w-16 ring-[#8B5CF6] sm:h-20 sm:w-20"
+                                  : "h-12 w-12 ring-violet-500/30 sm:h-16 sm:w-16"
                               }`}
                             />
                           </div>
 
-                          <p className="mt-4 text-base font-extrabold text-[#F8FAFC]">
+                          <p className="mt-3 w-full truncate text-sm font-extrabold text-[#F8FAFC] sm:mt-4 sm:text-base">
                             {entry.member.displayName}
                           </p>
-                          <p className="text-xs text-[#A5B4FC]">
+                          <p className="w-full truncate text-[11px] text-[#A5B4FC] sm:text-xs">
                             @{entry.member.username}
                           </p>
 
-                          <p className="font-telemetry mt-3 text-xl font-black text-[#38BDF8]">
+                          <p className="font-telemetry mt-2 text-base font-black text-[#38BDF8] sm:mt-3 sm:text-xl">
                             {entry.totalMinutes.toLocaleString()} MIN
                           </p>
 
-                          <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-                            <span className="font-telemetry rounded-full border border-violet-500/20 bg-[#090914]/70 px-2.5 py-0.5 text-[11px] text-[#CBD5E1]">
+                          <div className="mt-2.5 flex flex-wrap justify-center gap-1 sm:mt-3 sm:gap-1.5">
+                            <span className="font-telemetry rounded-full border border-violet-500/20 bg-[#090914]/70 px-2 py-0.5 text-[10px] text-[#CBD5E1] sm:px-2.5 sm:text-[11px]">
                               {entry.uniqueArtistsCount} artists
                             </span>
-                            <span className="font-telemetry rounded-full border border-violet-500/20 bg-[#090914]/70 px-2.5 py-0.5 text-[11px] text-[#CBD5E1]">
+                            <span className="font-telemetry rounded-full border border-violet-500/20 bg-[#090914]/70 px-2 py-0.5 text-[10px] text-[#CBD5E1] sm:px-2.5 sm:text-[11px]">
                               {entry.totalStreams.toLocaleString()} tracks
                             </span>
                           </div>
@@ -716,15 +718,15 @@ export default function LeaderboardsPage() {
                   </div>
                 )}
 
-                <div className="glass-card rounded-2xl p-6">
-                  <div className="mb-5 flex items-center justify-between">
+                <div className="glass-card rounded-2xl p-4 sm:p-6">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
                     <div className="flex items-center gap-2.5">
-                      <Medal className="h-5 w-5 text-[#A78BFA]" />
-                      <h2 className="font-headline text-lg uppercase text-[#F8FAFC]">
+                      <Medal className="h-5 w-5 shrink-0 text-[#A78BFA]" />
+                      <h2 className="font-headline text-base uppercase text-[#F8FAFC] sm:text-lg">
                         Full Minutes Standings
                       </h2>
                     </div>
-                    <span className="font-telemetry text-xs text-[#A5B4FC]">
+                    <span className="font-telemetry text-[11px] text-[#A5B4FC] sm:text-xs">
                       RANKED BY MINUTES
                     </span>
                   </div>
@@ -734,20 +736,20 @@ export default function LeaderboardsPage() {
                       No listening minutes logged in this period yet.
                     </p>
                   ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-2.5 sm:space-y-3">
                       {insights.leaderboard.map((entry) => (
                         <Link
                           key={entry.member.id}
                           href={`/profile/${entry.member.discordId || entry.member.id}`}
-                          className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4 transition hover:border-violet-400/40 hover:bg-[#171936]/75 ${
+                          className={`flex items-center justify-between gap-2.5 rounded-2xl border p-3.5 transition hover:border-violet-400/40 hover:bg-[#171936]/75 sm:gap-4 sm:p-4 ${
                             entry.rank === 1
                               ? "border-violet-400/45 bg-gradient-to-r from-[#8B5CF6]/15 to-[#3B82F6]/10"
                               : "border-violet-500/[0.14] bg-[#090914]/55"
                           }`}
                         >
-                          <div className="flex items-center gap-3.5">
+                          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3.5">
                             <span
-                              className={`font-headline flex h-9 w-9 items-center justify-center rounded-xl text-sm ${
+                              className={`font-headline flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs sm:h-9 sm:w-9 sm:text-sm ${
                                 entry.rank === 1
                                   ? "btn-primary-gradient"
                                   : entry.rank === 2
@@ -762,26 +764,26 @@ export default function LeaderboardsPage() {
                             <img
                               src={entry.member.avatarUrl}
                               alt={entry.member.displayName}
-                              className="h-10 w-10 rounded-full object-cover ring-1 ring-violet-400/35"
+                              className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-violet-400/35 sm:h-10 sm:w-10"
                             />
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm font-bold text-[#F8FAFC]">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate text-sm font-bold text-[#F8FAFC]">
                                   {entry.member.displayName}
                                 </span>
-                                <span className="text-xs text-[#A5B4FC]">
+                                <span className="hidden truncate text-xs text-[#A5B4FC] sm:inline">
                                   @{entry.member.username}
                                 </span>
                               </div>
-                              <p className="text-xs text-[#CBD5E1]/80">
-                                Top Artist:{" "}
+                              <p className="truncate text-[11px] text-[#CBD5E1]/80 sm:text-xs">
+                                Top:{" "}
                                 <span className="text-[#F8FAFC]">{entry.topArtist}</span>{" "}
                                 • {entry.topGenre}
                               </p>
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-3 text-right">
+                          <div className="flex shrink-0 items-center gap-3 text-right">
                             <div className="hidden gap-1.5 sm:flex">
                               <span className="font-telemetry rounded-lg border border-violet-500/20 bg-[#090914] px-2.5 py-1 text-[11px] text-[#CBD5E1]">
                                 {entry.uniqueArtistsCount} artists
@@ -791,10 +793,10 @@ export default function LeaderboardsPage() {
                               </span>
                             </div>
                             <div>
-                              <span className="font-telemetry block text-sm font-black text-[#38BDF8]">
+                              <span className="font-telemetry block text-xs font-black text-[#38BDF8] sm:text-sm">
                                 {entry.totalMinutes.toLocaleString()} MIN
                               </span>
-                              <span className="font-telemetry block text-[11px] text-[#A5B4FC]">
+                              <span className="font-telemetry block text-[10px] text-[#A5B4FC] sm:text-[11px]">
                                 {entry.recapCount} RECAP{entry.recapCount === 1 ? "" : "S"}
                               </span>
                             </div>
@@ -809,16 +811,16 @@ export default function LeaderboardsPage() {
 
             {/* 4. TOP ARTIST TAB */}
             {activeTab === "artist" && (
-              <section className="glass-card rounded-2xl p-6">
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+              <section className="glass-card rounded-2xl p-4 sm:p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
                   <div className="flex items-center gap-2.5">
-                    <BarChart3 className="h-5 w-5 text-[#38BDF8]" />
-                    <h2 className="font-headline text-lg uppercase text-[#F8FAFC]">
+                    <BarChart3 className="h-5 w-5 shrink-0 text-[#38BDF8]" />
+                    <h2 className="font-headline text-base uppercase text-[#F8FAFC] sm:text-lg">
                       Server Top Artists Chart
                     </h2>
                   </div>
-                  <span className="font-telemetry text-xs text-[#A5B4FC]">
-                    #1 = 3 PTS • #2 = 2 PTS • #3 = 1 PT (+ TRACK PLAYS TIE-BREAKER)
+                  <span className="font-telemetry text-[11px] text-[#A5B4FC] sm:text-xs">
+                    #1 = 3 PTS • #2 = 2 PTS • #3 = 1 PT
                   </span>
                 </div>
 
@@ -827,7 +829,7 @@ export default function LeaderboardsPage() {
                     No artists ranked in this period yet.
                   </p>
                 ) : (
-                  <div className="space-y-3.5">
+                  <div className="space-y-3">
                     {insights.topArtistsChart.map((artist, idx) => {
                       const widthPct = Math.max(
                         12,
@@ -836,16 +838,16 @@ export default function LeaderboardsPage() {
                       return (
                         <div
                           key={artist.name}
-                          className={`rounded-2xl border p-4 transition ${
+                          className={`rounded-2xl border p-3.5 transition sm:p-4 ${
                             idx === 0
                               ? "border-violet-400/45 bg-gradient-to-r from-[#8B5CF6]/15 to-[#3B82F6]/10"
                               : "border-violet-500/[0.14] bg-[#090914]/55"
                           }`}
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex items-center gap-3">
+                          <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                               <span
-                                className={`font-telemetry flex h-8 w-8 items-center justify-center rounded-xl text-xs font-extrabold ${
+                                className={`font-telemetry flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
                                   idx === 0
                                     ? "btn-primary-gradient"
                                     : idx === 1
@@ -857,11 +859,11 @@ export default function LeaderboardsPage() {
                               >
                                 #{idx + 1}
                               </span>
-                              <div>
-                                <p className="text-sm font-extrabold text-[#F8FAFC]">
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-extrabold text-[#F8FAFC]">
                                   {artist.name}
                                 </p>
-                                <p className="text-xs text-[#CBD5E1]">
+                                <p className="truncate text-[11px] text-[#CBD5E1] sm:text-xs">
                                   In Top 3 for{" "}
                                   <span className="font-semibold text-[#F8FAFC]">
                                     {artist.mentions} member
@@ -870,16 +872,18 @@ export default function LeaderboardsPage() {
                                   {artist.trackPlays > 0 && (
                                     <span className="font-telemetry text-[#A5B4FC]">
                                       {" "}
-                                      • {artist.trackPlays} track plays
+                                      • {artist.trackPlays} plays
                                     </span>
                                   )}
                                 </p>
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-4">
-                              <AvatarCluster listeners={artist.listeners} />
-                              <span className="font-telemetry rounded-lg border border-violet-400/35 bg-violet-500/15 px-3 py-1 text-xs font-black text-[#38BDF8]">
+                            <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+                              <div className="hidden sm:block">
+                                <AvatarCluster listeners={artist.listeners} />
+                              </div>
+                              <span className="font-telemetry rounded-lg border border-violet-400/35 bg-violet-500/15 px-2.5 py-1 text-xs font-black text-[#38BDF8] sm:px-3">
                                 {artist.score} PTS
                               </span>
                             </div>

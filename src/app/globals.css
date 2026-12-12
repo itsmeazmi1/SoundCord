@@ -6,10 +6,34 @@
   color-scheme: dark;
 }
 
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
 body {
   background-color: #090914;
   color: #f8fafc;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Prevent iOS Safari zoom when focusing inputs/selects/textareas on mobile */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Custom sleek dark-indigo scrollbars */

@@ -25,7 +25,7 @@ export function MusicTwinWidget({
   const score = twin?.matchPercentage ?? 0;
 
   return (
-    <section className="glass-card rounded-2xl p-6">
+    <section className="glass-card rounded-2xl p-4 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-pink-500/25 to-blurple/25 text-pink-300 ring-1 ring-pink-500/30">
@@ -60,7 +60,7 @@ export function MusicTwinWidget({
           value={selectedA}
           onChange={(e) => onChangeA(e.target.value)}
           aria-label="First member for Music Twin comparison"
-          className="rounded-xl border border-violet-500/20 bg-[#090914] px-3.5 py-2.5 text-sm font-semibold text-[#F8FAFC] outline-none focus:border-[#8B5CF6]"
+          className="w-full min-w-0 rounded-xl border border-violet-500/20 bg-[#090914] px-3.5 py-2.5 text-base font-semibold text-[#F8FAFC] outline-none focus:border-[#8B5CF6] sm:text-sm"
         >
           {members.map((m) => (
             <option key={m.id} value={m.id}>
@@ -99,7 +99,7 @@ export function MusicTwinWidget({
           value={selectedB}
           onChange={(e) => onChangeB(e.target.value)}
           aria-label="Second member for Music Twin comparison"
-          className="rounded-xl border border-violet-500/20 bg-[#090914] px-3.5 py-2.5 text-sm font-semibold text-[#F8FAFC] outline-none focus:border-[#3B82F6]"
+          className="w-full min-w-0 rounded-xl border border-violet-500/20 bg-[#090914] px-3.5 py-2.5 text-base font-semibold text-[#F8FAFC] outline-none focus:border-[#3B82F6] sm:text-sm"
         >
           {members.map((m) => (
             <option key={m.id} value={m.id}>

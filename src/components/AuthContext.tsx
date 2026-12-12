@@ -114,11 +114,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-md sm:items-center sm:p-4"
           onClick={closeAuthModal}
         >
           <div
-            className="glass-card relative w-full max-w-md rounded-2xl border border-violet-500/25 bg-[#111226] p-6 shadow-2xl"
+            className="glass-card relative max-h-[90vh] w-[95vw] max-w-md overflow-y-auto rounded-2xl border border-violet-500/25 bg-[#111226] p-5 shadow-2xl sm:w-full sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <button

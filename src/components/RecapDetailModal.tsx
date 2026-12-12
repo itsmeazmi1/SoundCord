@@ -63,11 +63,11 @@ export function RecapDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-2 backdrop-blur-md sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="glass-card relative grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-violet-500/25 bg-[#111226] md:grid-cols-2"
+        className="glass-card relative grid max-h-[90vh] w-[95vw] max-w-4xl grid-cols-1 overflow-y-auto rounded-2xl border border-violet-500/25 bg-[#111226] sm:w-full md:grid-cols-2 md:overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -131,7 +131,7 @@ export function RecapDetailModal({
         </div>
 
         {/* Right: Structured Breakdown + Comments */}
-        <div className="flex max-h-[85vh] flex-col justify-between overflow-y-auto p-5 sm:p-6">
+        <div className="flex flex-col justify-between p-4 sm:p-6 md:max-h-[85vh] md:overflow-y-auto">
           <div className="space-y-4">
             <div className="flex items-center justify-between pr-8">
               <Link

@@ -102,16 +102,16 @@ export default function ReviewsPage() {
     <AppShell>
       <div className="space-y-6">
         {/* Clean Minimal Header + Search Bar */}
-        <section className="glass-card relative overflow-hidden rounded-3xl p-6 sm:p-7">
+        <section className="glass-card relative overflow-hidden rounded-3xl p-4 sm:p-7">
           <div className="pointer-events-none absolute -left-20 -top-20 h-56 w-56 rounded-full bg-[#8B5CF6]/15 blur-3xl" />
           <div className="pointer-events-none absolute -right-20 -top-16 h-56 w-56 rounded-full bg-[#3B82F6]/15 blur-3xl" />
 
           <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
+            <div className="min-w-0">
               <h1 className="font-headline text-2xl uppercase text-[#F8FAFC] sm:text-3xl">
                 Server Music Reviews
               </h1>
-              <p className="mt-1 text-sm text-[#CBD5E1]/85">
+              <p className="mt-1 text-xs text-[#CBD5E1]/85 sm:text-sm">
                 Pick a member or search any reviewed song or album across the
                 server.
               </p>
@@ -120,7 +120,7 @@ export default function ReviewsPage() {
             <button
               type="button"
               onClick={handleOpenComposer}
-              className="btn-primary-gradient inline-flex shrink-0 items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-extrabold uppercase tracking-wide"
+              className="btn-primary-gradient inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-extrabold uppercase tracking-wide sm:w-auto"
             >
               <Plus className="h-4 w-4 stroke-[2.5]" />
               Write a Review
@@ -128,7 +128,7 @@ export default function ReviewsPage() {
           </div>
 
           {/* Search Songs & Albums Bar */}
-          <div className="relative mt-5">
+          <div className="relative mt-4 sm:mt-5">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A5B4FC]" />
             <input
               type="text"
@@ -136,7 +136,7 @@ export default function ReviewsPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search reviewed songs, albums, or artists..."
               aria-label="Search reviewed songs or albums"
-              className="w-full rounded-2xl border border-violet-500/20 bg-[#090914]/80 py-3 pl-11 pr-10 text-sm text-[#F8FAFC] placeholder-[#CBD5E1]/45 outline-none transition focus:border-[#38BDF8]/50 focus:ring-2 focus:ring-[#38BDF8]/15"
+              className="w-full rounded-2xl border border-violet-500/20 bg-[#090914]/80 py-3 pl-11 pr-10 text-base text-[#F8FAFC] placeholder-[#CBD5E1]/45 outline-none transition focus:border-[#38BDF8]/50 focus:ring-2 focus:ring-[#38BDF8]/15 sm:text-sm"
             />
             {hasSearch && (
               <button

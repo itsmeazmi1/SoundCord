@@ -252,11 +252,11 @@ export function EditProfileModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-2 backdrop-blur-md sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-violet-500/25 bg-[#111226] p-6 shadow-2xl"
+        className="max-h-[90vh] w-[95vw] max-w-2xl overflow-y-auto rounded-2xl border border-violet-500/25 bg-[#111226] p-4 shadow-2xl sm:w-full sm:rounded-3xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between border-b border-violet-500/[0.16] pb-4">
