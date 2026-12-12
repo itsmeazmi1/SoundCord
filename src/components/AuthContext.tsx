@@ -118,7 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           onClick={closeAuthModal}
         >
           <div
-            className="glass-card relative w-full max-w-md rounded-2xl border border-white/10 bg-[#18181b] p-6 shadow-2xl"
+            className="glass-card relative w-full max-w-md rounded-2xl border border-violet-500/25 bg-[#111226] p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -154,7 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            <div className="mb-5 space-y-2 rounded-xl border border-white/[0.07] bg-[#121212]/80 p-3.5 text-xs text-zinc-300">
+            <div className="mb-5 space-y-2 rounded-xl border border-violet-500/20 bg-[#090914]/85 p-3.5 text-xs text-[#CBD5E1]">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-spotify" />
                 <span>Encrypted HttpOnly, Secure session cookie</span>

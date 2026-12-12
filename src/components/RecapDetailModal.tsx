@@ -67,7 +67,7 @@ export function RecapDetailModal({
       onClick={onClose}
     >
       <div
-        className="glass-card relative grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-white/10 bg-[#18181b] md:grid-cols-2"
+        className="glass-card relative grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-violet-500/25 bg-[#111226] md:grid-cols-2"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -79,7 +79,7 @@ export function RecapDetailModal({
         </button>
 
         {/* Left: Graphic / Visual Preview */}
-        <div className="flex items-center justify-center bg-[#0f1014] p-4 sm:p-6">
+        <div className="flex items-center justify-center bg-[#090914] p-4 sm:p-6">
           {recap.imageUrl ? (
             <img
               src={recap.imageUrl}
@@ -87,7 +87,7 @@ export function RecapDetailModal({
               className="max-h-[75vh] w-full rounded-xl object-contain shadow-2xl"
             />
           ) : (
-            <div className="w-full rounded-2xl border border-white/10 bg-gradient-to-br from-[#16171f] to-[#121212] p-6">
+            <div className="w-full rounded-2xl border border-violet-500/20 bg-gradient-to-br from-[#171936] to-[#090914] p-6">
               <div className="mb-4 flex items-center justify-between">
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-extrabold uppercase tracking-wider ${

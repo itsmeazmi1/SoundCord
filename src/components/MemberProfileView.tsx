@@ -21,6 +21,11 @@ import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthContext";
 import { BadgePill } from "@/components/BadgePill";
 import { EditProfileModal } from "@/components/EditProfileModal";
+import {
+  MusicWatermark,
+  SoundwaveDivider,
+  SpinningVinylRing,
+} from "@/components/MicroEffects";
 import { MusicTwinWidget } from "@/components/MusicTwinWidget";
 import { RecapCard } from "@/components/RecapCard";
 import { RecapDetailModal } from "@/components/RecapDetailModal";
@@ -332,7 +337,7 @@ export function MemberProfileView({
   };
 
   const isOwner = Boolean(currentUser && profile && currentUser.id === profile.id);
-  const accentColor = profile?.accentColor || "#1DB954";
+  const accentColor = profile?.accentColor || "#8B5CF6";
   const resolvedBanner = profile
     ? resolveBannerStyle(profile.bannerUrl, profile.bannerColor)
     : null;
@@ -383,7 +388,7 @@ export function MemberProfileView({
                     style={{ background: resolvedBanner?.backgroundStyle }}
                   />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#18181b] via-transparent to-black/25" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#111226] via-transparent to-black/25" />
 
                 {isOwner && (
                   <button
@@ -405,7 +410,7 @@ export function MemberProfileView({
                       alt={profile.displayName}
                       className="relative z-10 h-24 w-24 rounded-full object-cover sm:h-28 sm:w-28"
                       style={{
-                        boxShadow: `0 0 0 4px #18181b, 0 0 0 7px ${accentColor}`,
+                        boxShadow: `0 0 0 4px #111226, 0 0 0 7px ${accentColor}`,
                       }}
                     />
                     <div className="pb-1">
@@ -486,32 +491,41 @@ export function MemberProfileView({
                 </div>
 
                 {/* 3-Card Sound Identity Showcase */}
-                <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
                   {/* 1. Profile Anthem */}
-                  <div className="rounded-2xl border border-white/[0.08] bg-[#121212]/90 p-4">
-                    <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-pink-300">
+                  <div className="group relative overflow-hidden rounded-2xl border border-violet-500/[0.18] bg-[#090914]/75 p-5">
+                    <MusicWatermark variant="note" className="absolute -bottom-3 -right-2 h-20 w-20" />
+                    <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#A78BFA]">
                       <Music2 className="h-3.5 w-3.5" />
                       Profile Anthem
                     </span>
                     {profile.favSong ? (
-                      <div className="mt-3 space-y-3">
-                        <div className="flex items-center gap-3">
-                          {profile.favSong.artworkUrl ? (
-                            <img
-                              src={profile.favSong.artworkUrl}
-                              alt={profile.favSong.title}
-                              className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-white/15"
+                      <div className="relative mt-3 space-y-3">
+                        <div className="flex items-center gap-3.5">
+                          <div className="relative shrink-0">
+                            <SpinningVinylRing
+                              sizeClass="h-14 w-14"
+                              className="absolute -right-3 top-0 opacity-85"
                             />
-                          ) : (
-                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-pink-500/20">
-                              <Music2 className="h-6 w-6 text-pink-300" />
-                            </div>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-extrabold text-white">
+                            {profile.favSong.artworkUrl ? (
+                              <div className="cd-sleeve relative z-10 h-14 w-14">
+                                <img
+                                  src={profile.favSong.artworkUrl}
+                                  alt={profile.favSong.title}
+                                  className="h-full w-full object-cover"
+                                />
+                              </div>
+                            ) : (
+                              <div className="cd-sleeve relative z-10 flex h-14 w-14 items-center justify-center bg-violet-500/20">
+                                <Music2 className="h-6 w-6 text-[#A78BFA]" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1 pl-1">
+                            <p className="truncate text-sm font-extrabold text-[#F8FAFC]">
                               {profile.favSong.title}
                             </p>
-                            <p className="truncate text-xs text-zinc-400">
+                            <p className="truncate text-xs text-[#CBD5E1]">
                               {profile.favSong.artist}
                             </p>
                           </div>
@@ -520,7 +534,7 @@ export function MemberProfileView({
                               type="button"
                               onClick={toggleAnthemPlay}
                               aria-label={isPlaying ? "Pause anthem preview" : "Play anthem preview"}
-                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-black transition hover:scale-105"
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#F8FAFC] shadow-glowVioletBlue transition hover:scale-105"
                               style={{ backgroundColor: accentColor }}
                             >
                               {isPlaying ? (
@@ -542,14 +556,14 @@ export function MemberProfileView({
                                 }}
                               />
                             </div>
-                            <p className="font-telemetry text-[10px] text-zinc-500">
+                            <p className="font-telemetry text-[10px] text-[#38BDF8]">
                               {isPlaying ? "PLAYING 30S PREVIEW" : "30S PREVIEW READY"}
                             </p>
                           </div>
                         )}
                       </div>
                     ) : (
-                      <p className="mt-3 text-xs text-zinc-500">
+                      <p className="mt-3 text-xs text-slate-400">
                         {isOwner
                           ? "Pick a Profile Anthem in Edit Profile."
                           : "No profile anthem pinned yet."}
@@ -558,7 +572,8 @@ export function MemberProfileView({
                   </div>
 
                   {/* 2. Favorite Artist */}
-                  <div className="rounded-2xl border border-white/[0.08] bg-[#121212]/90 p-4">
+                  <div className="relative overflow-hidden rounded-2xl border border-violet-500/[0.18] bg-[#090914]/75 p-5">
+                    <MusicWatermark variant="wave" className="absolute -bottom-2 -right-3 h-16 w-32" />
                     <span
                       className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider"
                       style={{ color: accentColor }}
@@ -567,27 +582,27 @@ export function MemberProfileView({
                       Favorite Artist
                     </span>
                     {profile.favArtist ? (
-                      <div className="mt-3 flex items-center gap-3">
+                      <div className="relative mt-3 flex items-center gap-3">
                         {profile.favArtist.imageUrl ? (
                           <img
                             src={profile.favArtist.imageUrl}
                             alt={profile.favArtist.name}
-                            className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white/15"
+                            className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-violet-400/40"
                           />
                         ) : (
-                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-spotify/20">
-                            <UserCheck className="h-6 w-6 text-spotify" />
+                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-violet-500/20">
+                            <UserCheck className="h-6 w-6 text-[#A78BFA]" />
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="truncate text-base font-extrabold text-white">
+                          <p className="truncate text-base font-extrabold text-[#F8FAFC]">
                             {profile.favArtist.name}
                           </p>
-                          <p className="text-xs text-zinc-400">Artist Spotlight</p>
+                          <p className="text-xs text-[#CBD5E1]">Artist Spotlight</p>
                         </div>
                       </div>
                     ) : (
-                      <p className="mt-3 text-xs text-zinc-500">
+                      <p className="mt-3 text-xs text-slate-400">
                         {isOwner
                           ? "Choose a Favorite Artist in Edit Profile."
                           : "No favorite artist set yet."}
@@ -596,35 +611,37 @@ export function MemberProfileView({
                   </div>
 
                   {/* 3. Favorite Album */}
-                  <div className="rounded-2xl border border-white/[0.08] bg-[#121212]/90 p-4">
-                    <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blurple-bright">
+                  <div className="relative overflow-hidden rounded-2xl border border-violet-500/[0.18] bg-[#090914]/75 p-5">
+                    <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#38BDF8]">
                       <Disc3 className="h-3.5 w-3.5" />
                       Favorite Album
                     </span>
                     {profile.favAlbum ? (
                       <div className="mt-3 flex items-center gap-3">
                         {profile.favAlbum.artworkUrl ? (
-                          <img
-                            src={profile.favAlbum.artworkUrl}
-                            alt={profile.favAlbum.title}
-                            className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-white/15"
-                          />
+                          <div className="cd-sleeve h-14 w-14 shrink-0">
+                            <img
+                              src={profile.favAlbum.artworkUrl}
+                              alt={profile.favAlbum.title}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
                         ) : (
-                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-blurple/20">
-                            <Disc3 className="h-6 w-6 text-blurple-bright" />
+                          <div className="cd-sleeve flex h-14 w-14 shrink-0 items-center justify-center bg-blue-500/20">
+                            <Disc3 className="h-6 w-6 text-[#38BDF8]" />
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-extrabold text-white">
+                          <p className="truncate text-sm font-extrabold text-[#F8FAFC]">
                             {profile.favAlbum.title}
                           </p>
-                          <p className="truncate text-xs text-zinc-400">
+                          <p className="truncate text-xs text-[#CBD5E1]">
                             {profile.favAlbum.artist}
                           </p>
                         </div>
                       </div>
                     ) : (
-                      <p className="mt-3 text-xs text-zinc-500">
+                      <p className="mt-3 text-xs text-slate-400">
                         {isOwner
                           ? "Select a Favorite Album in Edit Profile."
                           : "No favorite album pinned yet."}
@@ -634,49 +651,51 @@ export function MemberProfileView({
                 </div>
 
                 {/* Stats Grid */}
-                <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-2xl border border-white/[0.06] bg-[#121212]/80 p-3.5">
-                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-zinc-400">
-                      <Clock className="h-3.5 w-3.5 text-spotify" />
+                <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-4">
+                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[#A5B4FC]">
+                      <Clock className="h-3.5 w-3.5 text-[#8B5CF6]" />
                       Archived Mins
                     </span>
-                    <p className="font-telemetry mt-1 text-xl font-black text-white">
+                    <p className="font-telemetry mt-1 text-xl font-black text-[#38BDF8]">
                       {profile.stats.totalMinutes.toLocaleString()} MIN
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-white/[0.06] bg-[#121212]/80 p-3.5">
-                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-zinc-400">
-                      <Headphones className="h-3.5 w-3.5 text-blurple-bright" />
+                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-4">
+                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[#A5B4FC]">
+                      <Headphones className="h-3.5 w-3.5 text-[#3B82F6]" />
                       Total Streams
                     </span>
-                    <p className="font-telemetry mt-1 text-xl font-black text-white">
+                    <p className="font-telemetry mt-1 text-xl font-black text-[#F8FAFC]">
                       {profile.stats.totalStreams.toLocaleString()}x
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-white/[0.06] bg-[#121212]/80 p-3.5">
-                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-zinc-400">
-                      <Disc3 className="h-3.5 w-3.5 text-pink-400" />
+                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-4">
+                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[#A5B4FC]">
+                      <Disc3 className="h-3.5 w-3.5 text-[#38BDF8]" />
                       Recaps
                     </span>
-                    <p className="mt-1 text-xl font-black text-white">
+                    <p className="font-telemetry mt-1 text-xl font-black text-[#F8FAFC]">
                       {profile.stats.totalRecaps}
                     </p>
-                    <p className="text-[11px] text-zinc-500">
+                    <p className="font-telemetry text-[11px] text-[#A5B4FC]/75">
                       {profile.stats.weeklyCount}W / {profile.stats.monthlyCount}M
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-white/[0.06] bg-[#121212]/80 p-3.5">
-                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-zinc-400">
-                      <Flame className="h-3.5 w-3.5 text-amber-400" />
+                  <div className="rounded-2xl border border-violet-500/[0.14] bg-[#090914]/70 p-4">
+                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[#A5B4FC]">
+                      <Flame className="h-3.5 w-3.5 text-[#A78BFA]" />
                       Reactions
                     </span>
-                    <p className="mt-1 text-xl font-black text-white">
+                    <p className="font-telemetry mt-1 text-xl font-black text-[#F8FAFC]">
                       {profile.stats.reactionsReceived}
                     </p>
                   </div>
                 </div>
               </div>
             </section>
+
+            <SoundwaveDivider />
 
             {/* Taste Match % Comparison */}
             {allMembers.length > 0 && (
@@ -691,21 +710,23 @@ export function MemberProfileView({
               />
             )}
 
+            <SoundwaveDivider />
+
             {/* Member Recap History */}
             <section className="space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-lg font-extrabold text-white">
-                  <Calendar className="h-5 w-5 text-spotify" />
+                <h2 className="font-headline flex items-center gap-2 text-lg uppercase text-[#F8FAFC]">
+                  <Calendar className="h-5 w-5 text-[#38BDF8]" />
                   Weekly &amp; Monthly Recaps ({profile.recaps.length})
                 </h2>
               </div>
 
               {profile.recaps.length === 0 ? (
-                <div className="glass-card rounded-2xl p-10 text-center text-sm text-zinc-400">
+                <div className="glass-card rounded-2xl p-10 text-center text-sm text-[#CBD5E1]">
                   No recaps uploaded yet.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
                   {profile.recaps.map((recap) => (
                     <RecapCard
                       key={recap.id}

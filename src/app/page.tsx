@@ -16,7 +16,13 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthContext";
-import { CountUpNumber, EqualizerIcon } from "@/components/MicroEffects";
+import {
+  CountUpNumber,
+  EqualizerIcon,
+  MusicWatermark,
+  SoundwaveDivider,
+  SpinningVinylRing,
+} from "@/components/MicroEffects";
 import { RecapCard } from "@/components/RecapCard";
 import { RecapDetailModal } from "@/components/RecapDetailModal";
 import { EditRecapModal, UploadModal } from "@/components/UploadModal";
@@ -298,57 +304,62 @@ export default function ServerFeedPage() {
 
   return (
     <AppShell onOpenUpload={() => handleUploadAction(currentWeek)}>
-      <div className="space-y-6">
+      <div className="space-y-8">
         {/* High-Energy Current Week Hero Banner */}
         <div className="relative rounded-3xl p-[1.5px]">
           <div
             aria-hidden="true"
-            className="glow-border-pulse pointer-events-none absolute inset-0 rounded-3xl bg-gradient-to-r from-spotify/65 via-blurple/65 to-spotify/55 opacity-80 blur-[1px]"
+            className="glow-border-pulse pointer-events-none absolute inset-0 rounded-3xl bg-gradient-to-r from-[#8B5CF6]/70 via-[#38BDF8]/50 to-[#3B82F6]/70 opacity-85 blur-[1.5px]"
           />
-          <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#161c19] via-[#17171d] to-[#151624] p-6 sm:p-7">
-            <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-spotify/15 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-blurple/15 blur-3xl" />
+          <section className="relative overflow-hidden rounded-[22px] border border-violet-500/20 bg-[#111226]/95 p-6 backdrop-blur-md sm:p-8">
+            <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#8B5CF6]/20 blur-3xl" />
+            <div className="pointer-events-none absolute -right-20 -top-16 h-72 w-72 rounded-full bg-[#3B82F6]/20 blur-3xl" />
+            <MusicWatermark
+              variant="wave"
+              className="absolute right-4 top-3 h-20 w-40"
+            />
 
             <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
               <div className="space-y-3">
-                <div className="inline-flex items-center gap-2 rounded-full border border-spotify/35 bg-spotify/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-spotify-bright">
+                <div className="inline-flex items-center gap-2.5 rounded-full border border-sky-400/35 bg-sky-400/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#38BDF8]">
                   <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-spotify opacity-80" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-spotify" />
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#38BDF8] opacity-80" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#38BDF8]" />
                   </span>
-                  LIVE RECAP WINDOW
+                  <span>LIVE RECAP WINDOW</span>
+                  <EqualizerIcon className="h-3" />
                 </div>
 
                 <div className="space-y-1.5">
-                  <h1 className="font-headline text-3xl uppercase leading-none text-white sm:text-4xl">
+                  <h1 className="font-headline text-3xl uppercase leading-none text-[#F8FAFC] sm:text-4xl">
                     WEEK {currentWeek.weekNumber} IS LIVE
                   </h1>
-                  <p className="font-telemetry text-sm font-bold uppercase tracking-wide text-spotify-bright sm:text-base">
+                  <p className="font-telemetry text-sm font-bold uppercase tracking-wide text-[#38BDF8] sm:text-base">
                     {currentWeek.fullRange.toUpperCase()}{" "}
-                    <span className="text-zinc-400">
+                    <span className="text-[#A5B4FC]">
                       — {getMonthYearDisplay(currentWeek.monthYear).toUpperCase()}
                     </span>
                   </p>
                 </div>
 
                 {/* Participation Counter + Overlapping Avatars + Progress Bar */}
-                <div className="max-w-xl space-y-2 pt-1">
+                <div className="max-w-xl space-y-2.5 pt-1">
                   <div className="flex flex-wrap items-center gap-3">
                     {currentWeekParticipants.length > 0 && (
                       <div className="flex -space-x-2">
                         {currentWeekParticipants.slice(0, 6).map((p) => (
-                          <Link key={p.id} href={`/members/${p.id}`}>
+                          <Link key={p.id} href={`/profile/${p.discordId || p.id}`}>
                             <img
                               src={p.avatarUrl}
                               alt={p.displayName}
                               title={p.displayName}
-                              className="h-7 w-7 rounded-full object-cover ring-2 ring-[#17171d] transition hover:scale-110"
+                              className="h-7 w-7 rounded-full object-cover ring-2 ring-[#111226] transition hover:scale-110"
                             />
                           </Link>
                         ))}
                       </div>
                     )}
-                    <p className="font-telemetry text-xs font-bold uppercase tracking-wide text-zinc-200">
+                    <p className="font-telemetry text-xs font-bold uppercase tracking-wide text-[#CBD5E1]">
                       🔥 {currentWeekParticipants.length}{" "}
                       {currentWeekParticipants.length === 1 ? "MEMBER" : "MEMBERS"}{" "}
                       DROPPED THEIR RECAP THIS WEEK
@@ -358,10 +369,14 @@ export default function ServerFeedPage() {
                     </p>
                   </div>
 
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#090914]/80">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-spotify via-emerald-400 to-blurple transition-all duration-700"
-                      style={{ width: `${Math.max(6, participationPct)}%` }}
+                      className="h-full rounded-full transition-all duration-700"
+                      style={{
+                        width: `${Math.max(6, participationPct)}%`,
+                        background:
+                          "linear-gradient(90deg, #8B5CF6 0%, #3B82F6 60%, #38BDF8 100%)",
+                      }}
                     />
                   </div>
                 </div>
@@ -369,19 +384,19 @@ export default function ServerFeedPage() {
 
               {/* Primary + Catch-Up CTAs */}
               <div className="flex shrink-0 flex-col items-start gap-2.5 lg:items-end">
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     onClick={() => handleUploadAction(currentWeek)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-spotify px-5 py-3 text-sm font-extrabold uppercase tracking-tight text-black shadow-glowGreen transition hover:scale-[1.02] hover:bg-spotify-bright"
+                    className="btn-primary-gradient inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-extrabold uppercase tracking-tight"
                   >
                     <Plus className="h-4 w-4 stroke-[2.75]" />
                     DROP THIS WEEK&apos;S RECAP
                   </button>
                   <Link
                     href="/leaderboards"
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-white/10"
+                    className="inline-flex items-center gap-2 rounded-xl border border-violet-500/25 bg-[#090914]/60 px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#F8FAFC] transition hover:border-violet-400/50 hover:bg-[#171936]"
                   >
-                    <Trophy className="h-4 w-4 text-amber-400" />
+                    <Trophy className="h-4 w-4 text-[#A5B4FC]" />
                     Server Wrapped
                   </Link>
                 </div>
@@ -389,11 +404,11 @@ export default function ServerFeedPage() {
                 <button
                   type="button"
                   onClick={() => handleUploadAction(previousWeek)}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-spotify-bright"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#CBD5E1]/80 transition hover:text-[#38BDF8]"
                 >
                   <span>
                     Missed{" "}
-                    <span className="font-telemetry text-zinc-300">
+                    <span className="font-telemetry text-[#A5B4FC]">
                       {previousWeek.tabLabel}
                     </span>
                     ? Catch up here
@@ -403,18 +418,20 @@ export default function ServerFeedPage() {
               </div>
             </div>
 
+            {insights && <SoundwaveDivider className="my-4" />}
+
             {/* Mini Bento Telemetry Strip */}
             {insights && (
-              <div className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-2xl border border-white/[0.07] bg-black/30 p-3.5">
-                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                    <Crown className="h-3.5 w-3.5 text-amber-400" />
+              <div className="relative grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <div className="rounded-2xl border border-violet-500/[0.16] bg-[#090914]/65 p-4">
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#A5B4FC]">
+                    <Crown className="h-3.5 w-3.5 text-violet-400" />
                     Server #1 Artist
                   </span>
-                  <p className="mt-1 truncate text-base font-extrabold text-white">
+                  <p className="mt-1.5 truncate text-base font-extrabold text-[#F8FAFC]">
                     {insights.topArtist?.name || "—"}
                   </p>
-                  <p className="font-telemetry text-[11px] text-zinc-400">
+                  <p className="font-telemetry text-[11px] text-[#38BDF8]">
                     {insights.topArtist
                       ? `${insights.topArtist.mentions} RECAP${
                           insights.topArtist.mentions === 1 ? "" : "S"
@@ -423,56 +440,64 @@ export default function ServerFeedPage() {
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-white/[0.07] bg-black/30 p-3.5">
-                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                <div className="group rounded-2xl border border-violet-500/[0.16] bg-[#090914]/65 p-4">
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#A5B4FC]">
                     {insights.topTrack ? (
                       <EqualizerIcon />
                     ) : (
-                      <Disc3 className="h-3.5 w-3.5 text-pink-400" />
+                      <Disc3 className="h-3.5 w-3.5 text-violet-400" />
                     )}
                     Server #1 Track
                   </span>
-                  <div className="mt-1.5 flex items-center gap-2.5">
+                  <div className="mt-2 flex items-center gap-3">
                     {insights.topTrack?.artworkUrl && (
-                      <img
-                        src={insights.topTrack.artworkUrl}
-                        alt={insights.topTrack.title}
-                        className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-white/15"
-                      />
+                      <div className="relative shrink-0">
+                        <SpinningVinylRing
+                          sizeClass="h-11 w-11"
+                          className="absolute -right-2.5 top-0 opacity-80"
+                        />
+                        <div className="cd-sleeve relative z-10 h-10 w-10">
+                          <img
+                            src={insights.topTrack.artworkUrl}
+                            alt={insights.topTrack.title}
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      </div>
                     )}
                     <div className="min-w-0">
-                      <p className="truncate text-base font-extrabold text-white">
+                      <p className="truncate text-base font-extrabold text-[#F8FAFC]">
                         {insights.topTrack?.title || "—"}
                       </p>
-                      <p className="truncate text-[11px] text-zinc-400">
+                      <p className="truncate text-[11px] text-[#CBD5E1]">
                         {insights.topTrack?.artist || "—"}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-white/[0.07] bg-black/30 p-3.5">
-                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                    <Flame className="h-3.5 w-3.5 text-spotify" />
+                <div className="rounded-2xl border border-violet-500/[0.16] bg-[#090914]/65 p-4">
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#A5B4FC]">
+                    <Flame className="h-3.5 w-3.5 text-[#38BDF8]" />
                     Total Minutes
                   </span>
-                  <p className="mt-1 text-base font-extrabold text-spotify-bright">
+                  <p className="mt-1.5 text-base font-extrabold text-[#38BDF8]">
                     <CountUpNumber value={insights.totalMinutes} suffix=" MIN" />
                   </p>
-                  <p className="font-telemetry text-[11px] text-zinc-400">
+                  <p className="font-telemetry text-[11px] text-[#A5B4FC]">
                     {insights.totalStreams.toLocaleString()} STREAMS
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-white/[0.07] bg-black/30 p-3.5">
-                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                    <Users className="h-3.5 w-3.5 text-blurple-bright" />
+                <div className="rounded-2xl border border-violet-500/[0.16] bg-[#090914]/65 p-4">
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#A5B4FC]">
+                    <Users className="h-3.5 w-3.5 text-blue-400" />
                     Top Genre
                   </span>
-                  <p className="mt-1 truncate text-base font-extrabold text-white">
+                  <p className="mt-1.5 truncate text-base font-extrabold text-[#F8FAFC]">
                     {insights.dominantGenres[0]?.name || "—"}
                   </p>
-                  <p className="font-telemetry text-[11px] text-zinc-400">
+                  <p className="font-telemetry text-[11px] text-[#38BDF8]">
                     {insights.activeMembers} ACTIVE LISTENER
                     {insights.activeMembers === 1 ? "" : "S"}
                   </p>
@@ -483,11 +508,11 @@ export default function ServerFeedPage() {
         </div>
 
         {/* Filter Bar */}
-        <section className="glass-card rounded-2xl p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <section className="glass-card rounded-2xl p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             {/* Tabs: Timeframe & Platform */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-white/10 bg-[#121212] p-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex rounded-xl border border-violet-500/20 bg-[#090914]/75 p-1">
                 {(["all", "weekly", "monthly"] as const).map((tf) => (
                   <button
                     key={tf}
@@ -495,10 +520,10 @@ export default function ServerFeedPage() {
                       setTimeframe(tf);
                       if (tf !== "weekly") setWeekNumber("all");
                     }}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize transition ${
+                    className={`rounded-lg px-3.5 py-1.5 text-xs font-bold capitalize transition ${
                       timeframe === tf
-                        ? "bg-blurple text-white"
-                        : "text-zinc-400 hover:text-white"
+                        ? "btn-primary-gradient"
+                        : "text-[#CBD5E1]/75 hover:text-white"
                     }`}
                   >
                     {tf}
@@ -506,19 +531,19 @@ export default function ServerFeedPage() {
                 ))}
               </div>
 
-              <div className="inline-flex rounded-xl border border-white/10 bg-[#121212] p-1">
+              <div className="inline-flex rounded-xl border border-violet-500/20 bg-[#090914]/75 p-1">
                 {(["all", "tunesimo", "stats.fm"] as const).map((plat) => (
                   <button
                     key={plat}
                     onClick={() => setPlatform(plat)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                       platform === plat
                         ? plat === "tunesimo"
-                          ? "bg-pink-500 text-white"
+                          ? "bg-violet-500 text-white shadow-glowGreen"
                           : plat === "stats.fm"
-                            ? "bg-spotify text-black"
-                            : "bg-white/15 text-white"
-                        : "text-zinc-400 hover:text-white"
+                            ? "bg-blue-500 text-white shadow-glowBlurple"
+                            : "bg-violet-500/25 text-[#F8FAFC]"
+                        : "text-[#CBD5E1]/75 hover:text-white"
                     }`}
                   >
                     {plat === "all"
@@ -532,15 +557,15 @@ export default function ServerFeedPage() {
             </div>
 
             {/* Member, Month/Year & Search */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full sm:w-48 sm:flex-none">
-                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-500" />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative w-full sm:w-52 sm:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A5B4FC]/60" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Artist, track, genre..."
-                  className="w-full rounded-xl border border-white/10 bg-[#121212] py-2 pl-8 pr-3 text-xs text-white placeholder-zinc-500 outline-none focus:border-spotify"
+                  className="w-full rounded-xl border border-violet-500/20 bg-[#090914]/80 py-2 pl-8 pr-3 text-xs text-[#F8FAFC] placeholder-slate-500 outline-none focus:border-[#8B5CF6]"
                 />
               </div>
 
@@ -548,7 +573,7 @@ export default function ServerFeedPage() {
                 value={memberId}
                 onChange={(e) => setMemberId(e.target.value)}
                 aria-label="Filter by member"
-                className="rounded-xl border border-white/10 bg-[#121212] px-3 py-2 text-xs font-medium text-zinc-200 outline-none focus:border-blurple"
+                className="rounded-xl border border-violet-500/20 bg-[#090914]/80 px-3 py-2 text-xs font-medium text-[#CBD5E1] outline-none focus:border-[#3B82F6]"
               >
                 <option value="all">All Members</option>
                 {membersList.map((m) => (
@@ -565,7 +590,7 @@ export default function ServerFeedPage() {
                   setWeekNumber("all");
                 }}
                 aria-label="Filter by month"
-                className="rounded-xl border border-white/10 bg-[#121212] px-3 py-2 text-xs font-medium text-zinc-200 outline-none focus:border-blurple"
+                className="rounded-xl border border-violet-500/20 bg-[#090914]/80 px-3 py-2 text-xs font-medium text-[#CBD5E1] outline-none focus:border-[#3B82F6]"
               >
                 <option value="all">All Months</option>
                 {availableMonths.map((m) => (
@@ -578,7 +603,7 @@ export default function ServerFeedPage() {
           </div>
 
           {timeframe === "weekly" && (
-            <div className="mt-3">
+            <div className="mt-3.5">
               <WeekTabs
                 monthYear={monthYear}
                 weekNumber={weekNumber}
@@ -588,23 +613,25 @@ export default function ServerFeedPage() {
           )}
         </section>
 
+        <SoundwaveDivider />
+
         {/* Feed Bento Grid */}
         {loading ? (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <div
                 key={n}
-                className="h-[460px] animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.03]"
+                className="h-[460px] animate-pulse rounded-2xl border border-violet-500/15 bg-[#111226]/60"
               />
             ))}
           </div>
         ) : recaps.length === 0 ? (
           <div className="glass-card flex flex-col items-center justify-center rounded-2xl py-16 text-center">
-            <Filter className="mb-3 h-10 w-10 text-zinc-500" />
-            <h3 className="text-lg font-bold text-white">
+            <Filter className="mb-3 h-10 w-10 text-[#A5B4FC]/60" />
+            <h3 className="font-headline text-lg text-[#F8FAFC]">
               No recaps match those filters
             </h3>
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-sm text-[#CBD5E1]">
               Try clearing a filter or upload the first wrap for this period.
             </p>
             <button
@@ -616,14 +643,14 @@ export default function ServerFeedPage() {
                 setWeekNumber("all");
                 setSearch("");
               }}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blurple px-4 py-2 text-xs font-bold text-white"
+              className="btn-primary-gradient mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Reset Filters
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
             {recaps.map((recap) => (
               <RecapCard
                 key={recap.id}

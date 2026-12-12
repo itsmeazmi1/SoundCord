@@ -44,12 +44,12 @@ export const BANNER_PRESETS: BannerPreset[] = [
 ];
 
 export const ACCENT_SWATCHES = [
-  { hex: "#1DB954", name: "Spotify Green" },
-  { hex: "#5865F2", name: "Discord Blurple" },
+  { hex: "#8B5CF6", name: "Midnight Violet" },
+  { hex: "#3B82F6", name: "Electric Blue" },
+  { hex: "#38BDF8", name: "Cyan Pulse" },
   { hex: "#F43F5E", name: "Neon Rose" },
   { hex: "#A855F7", name: "Ultraviolet" },
-  { hex: "#06B6D4", name: "Electric Cyan" },
-  { hex: "#F59E0B", name: "Amber Gold" },
+  { hex: "#1DB954", name: "Spotify Green" },
 ] as const;
 
 export function resolveBannerStyle(
@@ -74,6 +74,6 @@ export function resolveBannerStyle(
 
   return {
     isImage: false,
-    backgroundStyle: `linear-gradient(135deg, ${fallbackColor || "#5865F2"}88, #18181b 85%)`,
+    backgroundStyle: `linear-gradient(135deg, ${fallbackColor || "#8B5CF6"}88, #111226 85%)`,
   };
 }

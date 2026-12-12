@@ -10,11 +10,11 @@ import {
 import type { TasteBadge } from "@/lib/types";
 
 const ACCENT_CLASSES: Record<TasteBadge["accent"], string> = {
-  green: "border-spotify/35 bg-spotify/15 text-spotify-bright",
-  blurple: "border-blurple/35 bg-blurple/15 text-blurple-bright",
-  pink: "border-pink-500/35 bg-pink-500/15 text-pink-300",
-  amber: "border-amber-500/35 bg-amber-500/15 text-amber-300",
-  cyan: "border-sky-500/35 bg-sky-500/15 text-sky-300",
+  green: "border-violet-400/35 bg-violet-500/15 text-violet-200",
+  blurple: "border-blue-400/35 bg-blue-500/15 text-blue-200",
+  pink: "border-fuchsia-400/35 bg-fuchsia-500/15 text-fuchsia-200",
+  amber: "border-indigo-400/35 bg-indigo-500/15 text-[#A5B4FC]",
+  cyan: "border-sky-400/35 bg-sky-500/15 text-[#38BDF8]",
 };
 
 function BadgeIcon({ icon }: { icon: string }) {

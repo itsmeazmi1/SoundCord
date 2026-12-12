@@ -526,8 +526,8 @@ export function UploadRecapForm({
               }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                 platform === "stats.fm"
-                  ? "bg-spotify text-black"
-                  : "text-zinc-400 hover:text-white"
+                  ? "bg-blue-500 text-white shadow-glowBlurple"
+                  : "text-slate-400 hover:text-white"
               }`}
             >
               stats.fm
@@ -1151,7 +1151,7 @@ export function UploadRecapForm({
         <button
           type="submit"
           disabled={submitting || lockStatus.locked}
-          className="inline-flex items-center gap-2 rounded-xl bg-spotify px-5 py-2.5 text-sm font-bold text-black shadow-glowGreen transition hover:bg-spotify-bright disabled:opacity-50"
+          className="btn-primary-gradient inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold disabled:opacity-50"
         >
           {submitting ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1419,7 +1419,7 @@ export function EditRecapModal({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-spotify px-4 py-2 text-xs font-bold text-black hover:bg-spotify-bright disabled:opacity-50"
+              className="btn-primary-gradient inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
             >
               {saving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

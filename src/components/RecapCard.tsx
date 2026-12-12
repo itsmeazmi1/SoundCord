@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
+import { MusicWatermark, SpinningVinylRing } from "./MicroEffects";
 import type { RecapDTO } from "@/lib/types";
 
 export function RecapCard({
@@ -66,26 +67,26 @@ export function RecapCard({
   return (
     <article className="glass-card-hover group flex flex-col overflow-hidden rounded-2xl">
       {/* Card Header: Member + Platform/Timeframe Pills + Owner Controls */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
+      <div className="flex items-center justify-between gap-3 border-b border-violet-500/[0.14] px-5 py-3.5">
         <Link
           href={`/profile/${recap.member.discordId || recap.member.id}`}
-          className="flex min-w-0 items-center gap-2.5"
+          className="flex min-w-0 items-center gap-3"
         >
           <img
             src={recap.member.avatarUrl}
             alt={recap.member.displayName}
-            className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/15 transition group-hover:ring-spotify/50"
+            className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-violet-400/35 transition group-hover:ring-[#38BDF8]"
           />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="truncate text-sm font-bold text-white hover:underline">
+              <span className="truncate text-sm font-bold text-[#F8FAFC] hover:underline">
                 {recap.member.displayName}
               </span>
-              <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
+              <span className="rounded-md bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#A5B4FC]">
                 {recap.member.roleLabel}
               </span>
             </div>
-            <p className="font-telemetry truncate text-[11px] text-zinc-400">
+            <p className="font-telemetry truncate text-[11px] text-[#A5B4FC]/80">
               @{recap.member.username} • {recap.periodLabel}
             </p>
           </div>
@@ -100,7 +101,7 @@ export function RecapCard({
                   onClick={() => onEditRecap(recap)}
                   title="Edit recap"
                   aria-label="Edit recap"
-                  className="rounded-lg bg-white/[0.05] p-1.5 text-zinc-300 transition hover:bg-blurple/25 hover:text-white"
+                  className="rounded-lg bg-violet-500/10 p-1.5 text-[#CBD5E1] transition hover:bg-violet-500/25 hover:text-white"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
@@ -111,7 +112,7 @@ export function RecapCard({
                   onClick={() => onDeleteRecap(recap.id)}
                   title="Delete recap"
                   aria-label="Delete recap"
-                  className="rounded-lg bg-white/[0.05] p-1.5 text-zinc-300 transition hover:bg-rose-500/20 hover:text-rose-300"
+                  className="rounded-lg bg-violet-500/10 p-1.5 text-[#CBD5E1] transition hover:bg-rose-500/20 hover:text-rose-300"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -123,13 +124,13 @@ export function RecapCard({
             <span
               className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
                 isTunesimo
-                  ? "bg-pink-500/20 text-pink-300 ring-1 ring-pink-500/35"
-                  : "bg-spotify/20 text-spotify-bright ring-1 ring-spotify/35"
+                  ? "bg-violet-500/20 text-violet-200 ring-1 ring-violet-400/40"
+                  : "bg-sky-500/15 text-[#38BDF8] ring-1 ring-sky-400/40"
               }`}
             >
               {recap.platform}
             </span>
-            <span className="rounded-full bg-blurple/15 px-2 py-0.5 text-[10px] font-semibold capitalize text-blurple-bright">
+            <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[10px] font-semibold capitalize text-[#A5B4FC]">
               {recap.timeframe}
             </span>
           </div>
@@ -139,7 +140,7 @@ export function RecapCard({
       {/* Graphic Preview (Clickable to open Detail Lightbox) */}
       <div
         onClick={() => onOpenDetail(recap)}
-        className="relative cursor-pointer overflow-hidden bg-[#0e0f14]"
+        className="relative cursor-pointer overflow-hidden bg-[#090914]"
       >
         {recap.imageUrl ? (
           <div className="relative aspect-[580/400] w-full overflow-hidden">
@@ -148,37 +149,34 @@ export function RecapCard({
               alt={`${recap.member.displayName}'s ${recap.platform} recap`}
               className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#18181b] via-transparent to-transparent opacity-70" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111226] via-transparent to-transparent opacity-80" />
           </div>
         ) : (
-          <div className="flex aspect-[580/320] flex-col justify-between bg-gradient-to-br from-[#161722] via-[#14151a] to-[#0f1713] p-5">
+          <div className="relative flex aspect-[580/320] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#171936] via-[#111226] to-[#0c1428] p-6">
+            <MusicWatermark variant="note" className="absolute -bottom-3 -right-2 h-24 w-24" />
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
+              <span className="font-telemetry text-[11px] font-bold uppercase tracking-widest text-[#A5B4FC]">
                 {recap.timeframe} summary
               </span>
-              <Disc3
-                className={`h-5 w-5 ${
-                  isTunesimo ? "text-pink-400" : "text-spotify"
-                }`}
-              />
+              <SpinningVinylRing sizeClass="h-8 w-8" />
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-zinc-400">
+              <p className="text-[11px] uppercase tracking-wider text-[#A5B4FC]">
                 #1 Artist
               </p>
-              <p className="truncate text-2xl font-extrabold text-white">
+              <p className="font-headline truncate text-2xl text-[#F8FAFC]">
                 {recap.topArtist}
               </p>
-              <p className="mt-1 truncate text-xs text-zinc-300">
+              <p className="mt-1 truncate text-xs text-[#CBD5E1]">
                 Top Track:{" "}
-                <span className="font-semibold text-white">{recap.topTrack}</span>
+                <span className="font-semibold text-[#F8FAFC]">{recap.topTrack}</span>
               </p>
             </div>
             <div className="flex items-center gap-2">
               {recap.genres.slice(0, 3).map((g) => (
                 <span
                   key={g}
-                  className="rounded-full bg-white/[0.07] px-2.5 py-0.5 text-[11px] font-medium text-zinc-200"
+                  className="rounded-full border border-violet-400/20 bg-violet-500/10 px-2.5 py-0.5 text-[11px] font-medium text-[#CBD5E1]"
                 >
                   {g}
                 </span>
@@ -187,62 +185,62 @@ export function RecapCard({
           </div>
         )}
 
-        <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-black/65 px-2 py-1 text-[11px] font-medium text-zinc-200 opacity-0 backdrop-blur-md transition group-hover:opacity-100">
-          <Expand className="h-3 w-3" />
+        <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-lg border border-violet-400/25 bg-[#090914]/80 px-2.5 py-1 text-[11px] font-medium text-[#F8FAFC] opacity-0 backdrop-blur-md transition group-hover:opacity-100">
+          <Expand className="h-3 w-3 text-[#38BDF8]" />
           Expand
         </span>
       </div>
 
       {/* Structured Stat Strip */}
-      <div className="flex flex-1 flex-col justify-between p-4">
+      <div className="flex flex-1 flex-col justify-between p-6">
         <div>
-          <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/[0.06] bg-[#121212]/70 p-2.5 text-xs">
+          <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-violet-500/[0.16] bg-[#090914]/70 p-3 text-xs">
             <div className="min-w-0">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#A5B4FC]/70">
                 Top Artist
               </span>
-              <span className="block truncate font-bold text-white">
+              <span className="block truncate font-bold text-[#F8FAFC]">
                 {recap.topArtist}
               </span>
             </div>
             <div className="min-w-0">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#A5B4FC]/70">
                 Top Track
               </span>
-              <span className="block truncate font-semibold text-zinc-200">
+              <span className="block truncate font-semibold text-[#CBD5E1]">
                 {recap.topTrack}
               </span>
             </div>
             <div className="min-w-0 text-right">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#A5B4FC]/70">
                 Genre
               </span>
-              <span className="block truncate font-semibold text-spotify-bright">
+              <span className="block truncate font-semibold text-[#38BDF8]">
                 {recap.topGenre}
               </span>
             </div>
           </div>
 
-          <div className="mt-2.5 flex items-center justify-between text-xs text-zinc-400">
-            <span className="font-telemetry inline-flex items-center gap-1.5 font-semibold text-zinc-200">
-              <Clock className="h-3.5 w-3.5 text-spotify" />
+          <div className="mt-3 flex items-center justify-between text-xs text-[#CBD5E1]">
+            <span className="font-telemetry inline-flex items-center gap-1.5 font-semibold text-[#38BDF8]">
+              <Clock className="h-3.5 w-3.5 text-[#8B5CF6]" />
               {recap.totalMinutes.toLocaleString()} MIN
             </span>
-            <span className="font-telemetry inline-flex items-center gap-1.5">
-              <Headphones className="h-3.5 w-3.5 text-blurple-bright" />
+            <span className="font-telemetry inline-flex items-center gap-1.5 text-[#A5B4FC]">
+              <Headphones className="h-3.5 w-3.5 text-[#3B82F6]" />
               {recap.totalStreams.toLocaleString()}x STREAMS
             </span>
           </div>
 
           {recap.caption && (
-            <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-zinc-300">
+            <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-[#CBD5E1]">
               {recap.caption}
             </p>
           )}
         </div>
 
         {/* Reactions & Comments Footer */}
-        <div className="mt-4 space-y-3 border-t border-white/[0.07] pt-3">
+        <div className="mt-4 space-y-3 border-t border-violet-500/[0.14] pt-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {recap.reactions.map((rx) => (
@@ -256,14 +254,14 @@ export function RecapCard({
                     }
                     onToggleReaction(recap.id, rx.emoji);
                   }}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
                     rx.reactedByMe
-                      ? "border-blurple bg-blurple/25 text-white"
-                      : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/25 hover:bg-white/[0.09]"
+                      ? "border-violet-400 bg-violet-500/25 text-white shadow-glowGreen"
+                      : "border-violet-500/20 bg-[#090914]/60 text-[#CBD5E1] hover:border-violet-400/45 hover:bg-violet-500/15"
                   }`}
                 >
                   <span>{rx.emoji}</span>
-                  <span className="text-[11px]">{rx.count}</span>
+                  <span className="font-telemetry text-[11px]">{rx.count}</span>
                 </button>
               ))}
             </div>
@@ -271,10 +269,10 @@ export function RecapCard({
             <button
               type="button"
               onClick={() => setShowComments(!showComments)}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#A5B4FC] transition hover:bg-violet-500/15 hover:text-white"
             >
               <MessageSquare className="h-3.5 w-3.5" />
-              <span>{recap.comments.length}</span>
+              <span className="font-telemetry">{recap.comments.length}</span>
             </button>
           </div>
 

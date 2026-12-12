@@ -256,13 +256,13 @@ export function EditProfileModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/10 bg-[#18181b] p-6 shadow-2xl"
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-violet-500/25 bg-[#111226] p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-5 flex items-center justify-between border-b border-white/[0.08] pb-4">
+        <div className="mb-5 flex items-center justify-between border-b border-violet-500/[0.16] pb-4">
           <div className="flex items-center gap-2.5">
             <div
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-black"
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-[#F8FAFC]"
               style={{ backgroundColor: accentColor }}
             >
               <Sparkles className="h-4 w-4" />
@@ -384,7 +384,7 @@ export function EditProfileModal({
                     style={{ backgroundColor: swatch.hex }}
                     title={swatch.name}
                   >
-                    {active && <Check className="h-4 w-4 text-black" />}
+                    {active && <Check className="h-4 w-4 text-[#F8FAFC] drop-shadow" />}
                   </button>
                 );
               })}
@@ -756,7 +756,7 @@ export function EditProfileModal({
             <button
               type="submit"
               disabled={saving || uploadingBanner}
-              className="inline-flex items-center gap-2 rounded-xl bg-spotify px-5 py-2 text-xs font-extrabold text-black shadow-glowGreen transition hover:bg-spotify-bright disabled:opacity-60"
+              className="btn-primary-gradient inline-flex items-center gap-2 rounded-xl px-5 py-2 text-xs font-extrabold disabled:opacity-60"
             >
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>{saving ? "Saving..." : "Save Profile"}</span>

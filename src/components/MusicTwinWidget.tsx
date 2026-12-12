@@ -60,7 +60,7 @@ export function MusicTwinWidget({
           value={selectedA}
           onChange={(e) => onChangeA(e.target.value)}
           aria-label="First member for Music Twin comparison"
-          className="rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm font-semibold text-white outline-none focus:border-spotify"
+          className="rounded-xl border border-violet-500/20 bg-[#090914] px-3.5 py-2.5 text-sm font-semibold text-[#F8FAFC] outline-none focus:border-[#8B5CF6]"
         >
           {members.map((m) => (
             <option key={m.id} value={m.id}>
@@ -70,7 +70,7 @@ export function MusicTwinWidget({
         </select>
 
         {/* Match % Score Centerpiece */}
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-[#121212]/90 px-4 py-3 text-center">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-violet-500/20 bg-[#090914]/90 px-4 py-3 text-center">
           <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">
             Taste Match
           </span>
@@ -99,7 +99,7 @@ export function MusicTwinWidget({
           value={selectedB}
           onChange={(e) => onChangeB(e.target.value)}
           aria-label="Second member for Music Twin comparison"
-          className="rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm font-semibold text-white outline-none focus:border-blurple"
+          className="rounded-xl border border-violet-500/20 bg-[#090914] px-3.5 py-2.5 text-sm font-semibold text-[#F8FAFC] outline-none focus:border-[#3B82F6]"
         >
           {members.map((m) => (
             <option key={m.id} value={m.id}>

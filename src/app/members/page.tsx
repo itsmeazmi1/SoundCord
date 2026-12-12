@@ -55,7 +55,7 @@ export default function MembersDirectoryPage() {
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {members.map((m) => {
               const banner = resolveBannerStyle(m.bannerUrl, m.bannerColor);
-              const accent = m.accentColor || "#1DB954";
+              const accent = m.accentColor || "#8B5CF6";
               return (
               <Link
                 key={m.id}
@@ -84,7 +84,7 @@ export default function MembersDirectoryPage() {
                         alt={m.displayName}
                         className="relative z-10 h-16 w-16 rounded-full object-cover"
                         style={{
-                          boxShadow: `0 0 0 4px #18181b, 0 0 0 6px ${accent}`,
+                          boxShadow: `0 0 0 4px #111226, 0 0 0 6px ${accent}`,
                         }}
                       />
                       {m.vibeTag ? (

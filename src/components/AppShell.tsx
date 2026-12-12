@@ -4,9 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  AudioWaveform,
   ChevronDown,
-  Disc3,
   Flame,
   LogOut,
   PlusCircle,
@@ -16,12 +14,13 @@ import {
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
 import { DiscordIcon } from "./DiscordIcon";
+import { RecapPiumBrandMark } from "./MicroEffects";
 
 const NAV_ITEMS = [
   { href: "/", label: "Server Feed", icon: Flame },
-  { href: "/leaderboards", label: "Leaderboards & Wrapped", icon: Trophy },
+  { href: "/leaderboards", label: "Leaderboards", icon: Trophy },
   { href: "/members", label: "Members", icon: Users },
-  { href: "/upload", label: "Upload Recap", icon: PlusCircle },
+  { href: "/upload", label: "Upload", icon: PlusCircle },
 ];
 
 export function AppShell({
@@ -59,32 +58,43 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#121212] text-zinc-100">
-      {/* Subtle ambient background glows */}
+    <div className="relative min-h-screen bg-[#090914] text-[#F8FAFC]">
+      {/* Subtle micro-dot texture + radial violet/blue atmospheric glows */}
+      <div className="bg-micro-grid pointer-events-none fixed inset-0 opacity-60" />
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-blurple/10 blur-[120px]" />
-        <div className="absolute -right-24 top-1/4 h-96 w-96 rounded-full bg-spotify/10 blur-[120px]" />
+        <div
+          className="absolute -left-40 -top-36 h-[460px] w-[460px] rounded-full blur-[130px]"
+          style={{ background: "rgba(139, 92, 246, 0.16)" }}
+        />
+        <div
+          className="absolute -right-32 -top-24 h-[440px] w-[440px] rounded-full blur-[130px]"
+          style={{ background: "rgba(59, 130, 246, 0.15)" }}
+        />
+        <div
+          className="absolute bottom-0 left-1/3 h-[340px] w-[420px] rounded-full blur-[140px]"
+          style={{ background: "rgba(56, 189, 248, 0.06)" }}
+        />
       </div>
 
-      <div className="relative mx-auto flex min-h-screen max-w-[1440px]">
-        {/* Desktop Sidebar */}
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between border-r border-white/[0.07] bg-[#16161a]/90 p-5 backdrop-blur-xl lg:flex">
-          <div>
-            <Link href="/" className="group mb-7 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blurple via-indigo-500 to-spotify text-white shadow-glowBlurple transition group-hover:scale-105">
-                <AudioWaveform className="h-5 w-5" />
-              </div>
+      <div className="relative flex min-h-screen flex-col pb-20 lg:pb-10">
+        {/* Unified Sleek Translucent Dark-Indigo Top Navigation Bar */}
+        <header className="sticky top-0 z-30 border-b border-violet-500/[0.16] bg-[#0b0c1c]/85 backdrop-blur-xl">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+            {/* Brand Mark */}
+            <Link href="/" className="group flex items-center gap-3">
+              <RecapPiumBrandMark className="h-9 w-9 transition group-hover:scale-105" />
               <div>
-                <span className="font-headline block text-base uppercase text-white">
+                <span className="font-headline block text-base uppercase tracking-tight text-[#F8FAFC]">
                   RecapPium
                 </span>
-                <span className="block text-[11px] font-medium text-zinc-400">
-                  #music-recaps archive
+                <span className="font-telemetry block text-[10px] font-medium text-[#A5B4FC]">
+                  #music-recaps
                 </span>
               </div>
             </Link>
 
-            <nav className="space-y-1.5">
+            {/* Primary Navigation Links with Active Underline Indicators */}
+            <nav className="hidden items-center gap-1 md:flex">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active =
@@ -96,112 +106,44 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                    onClick={item.href === "/upload" ? handleUploadClick : undefined}
+                    className={`relative flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                       active
-                        ? "bg-white/[0.09] text-white shadow-sm ring-1 ring-white/10"
-                        : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                        ? "text-[#F8FAFC]"
+                        : "text-[#CBD5E1]/75 hover:bg-violet-500/[0.08] hover:text-[#F8FAFC]"
                     }`}
                   >
                     <Icon
-                      className={`h-4 w-4 ${
-                        active ? "text-spotify" : "text-zinc-400"
+                      className={`h-3.5 w-3.5 ${
+                        active ? "text-[#38BDF8]" : "text-[#A5B4FC]/70"
                       }`}
                     />
-                    {item.label}
+                    <span>{item.label}</span>
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-3 -bottom-[13px] h-[2.5px] rounded-full"
+                        style={{
+                          background: "linear-gradient(90deg, #8B5CF6 0%, #3B82F6 60%, #38BDF8 100%)",
+                          boxShadow: "0 0 12px rgba(139, 92, 246, 0.75)",
+                        }}
+                      />
+                    )}
                   </Link>
                 );
               })}
             </nav>
 
-            <div className="mt-6 rounded-2xl border border-white/[0.07] bg-gradient-to-br from-blurple/15 via-transparent to-spotify/10 p-4">
-              <div className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-300">
-                <Disc3 className="h-3.5 w-3.5 text-spotify" />
-                Weekly Drop Ready
-              </div>
-              <p className="mb-3 text-xs leading-relaxed text-zinc-400">
-                Archive your Tunesimo or stats.fm card to update the server charts.
-              </p>
-              <Link
-                href="/upload"
-                onClick={handleUploadClick}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-spotify px-3 py-2 text-xs font-bold text-black transition hover:bg-spotify-bright"
-              >
-                <PlusCircle className="h-3.5 w-3.5" />
-                Post Recap
-              </Link>
-            </div>
-          </div>
-
-          {/* Discord Session Sidebar Footer */}
-          <div className="border-t border-white/[0.08] pt-4">
-            {member ? (
-              <div className="flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] p-2.5">
-                <Link href={`/members/${member.id}`} className="shrink-0">
-                  <img
-                    src={member.avatarUrl}
-                    alt={member.displayName}
-                    className="h-9 w-9 rounded-full object-cover ring-2 ring-spotify/50"
-                  />
-                </Link>
-                <div className="min-w-0 flex-1">
-                  <Link
-                    href={`/members/${member.id}`}
-                    className="block truncate text-xs font-bold text-white hover:underline"
-                  >
-                    {member.displayName}
-                  </Link>
-                  <span className="block truncate text-[11px] text-zinc-400">
-                    @{member.username}
-                  </span>
-                </div>
-                <button
-                  onClick={logout}
-                  title="Log Out"
-                  aria-label="Log Out"
-                  className="rounded-lg bg-white/[0.06] p-1.5 text-zinc-300 transition hover:bg-rose-500/20 hover:text-rose-300"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ) : (
-              <a
-                href="/api/auth/discord"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#5865F2] px-4 py-2.5 text-sm font-bold text-white shadow-glowBlurple transition hover:bg-[#4752C4]"
-              >
-                <DiscordIcon className="h-4 w-4" />
-                Login with Discord
-              </a>
-            )}
-          </div>
-        </aside>
-
-        {/* Main Content Column */}
-        <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-8">
-          {/* Unified Top Navigation Bar (Desktop + Mobile) */}
-          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/[0.07] bg-[#121212]/90 px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8">
-            <div className="flex items-center gap-2.5">
-              <Link href="/" className="flex items-center gap-2 lg:hidden">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blurple to-spotify text-white">
-                  <AudioWaveform className="h-4 w-4" />
-                </div>
-                <span className="text-sm font-extrabold text-white">RecapPium</span>
-              </Link>
-              <div className="hidden items-center gap-2 text-xs text-zinc-400 lg:flex">
-                <span className="inline-block h-2 w-2 rounded-full bg-spotify" />
-                <span>Discord Community Listening Archive</span>
-              </div>
-            </div>
-
-            {/* Session Controls */}
+            {/* Right Session Controls */}
             <div className="flex items-center gap-2.5">
               {loading ? (
-                <div className="h-9 w-36 animate-pulse rounded-xl bg-white/[0.06]" />
+                <div className="h-9 w-36 animate-pulse rounded-xl bg-violet-500/10" />
               ) : member ? (
                 <>
                   <Link
                     href="/upload"
                     onClick={handleUploadClick}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-spotify px-3.5 py-2 text-xs font-bold text-black shadow-glowGreen transition hover:bg-spotify-bright"
+                    className="btn-primary-gradient hidden items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold sm:inline-flex"
                   >
                     <PlusCircle className="h-3.5 w-3.5" />
                     <span>Upload Recap</span>
@@ -213,29 +155,29 @@ export function AppShell({
                       onClick={() => setMenuOpen((prev) => !prev)}
                       aria-expanded={menuOpen}
                       aria-haspopup="menu"
-                      className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:border-white/20 hover:bg-white/[0.09]"
+                      className="flex items-center gap-2 rounded-xl border border-violet-500/25 bg-[#111226]/90 px-2.5 py-1.5 text-xs font-semibold text-[#F8FAFC] transition hover:border-violet-400/50 hover:bg-[#171936]"
                     >
                       <img
                         src={member.avatarUrl}
                         alt={member.username}
-                        className="h-6 w-6 rounded-full object-cover ring-1 ring-white/20"
+                        className="h-6 w-6 rounded-full object-cover ring-1 ring-violet-400/50"
                       />
                       <span className="hidden max-w-[120px] truncate sm:inline">
                         @{member.username}
                       </span>
-                      <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                      <ChevronDown className="h-3.5 w-3.5 text-[#A5B4FC]" />
                     </button>
 
                     {menuOpen && (
                       <div
                         role="menu"
-                        className="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-white/10 bg-[#18181b] p-1.5 shadow-2xl"
+                        className="absolute right-0 mt-2 w-52 overflow-hidden rounded-2xl border border-violet-500/25 bg-[#111226]/95 p-1.5 shadow-2xl backdrop-blur-xl"
                       >
-                        <div className="border-b border-white/[0.07] px-3 py-2">
-                          <p className="truncate text-xs font-bold text-white">
+                        <div className="border-b border-violet-500/[0.14] px-3 py-2">
+                          <p className="truncate text-xs font-bold text-[#F8FAFC]">
                             {member.displayName}
                           </p>
-                          <p className="truncate text-[11px] text-zinc-400">
+                          <p className="truncate text-[11px] text-[#A5B4FC]">
                             @{member.username}
                           </p>
                         </div>
@@ -243,9 +185,9 @@ export function AppShell({
                           href={`/profile/${member.discordId || member.id}`}
                           role="menuitem"
                           onClick={() => setMenuOpen(false)}
-                          className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-zinc-200 transition hover:bg-white/[0.07]"
+                          className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#CBD5E1] transition hover:bg-violet-500/15 hover:text-white"
                         >
-                          <User className="h-3.5 w-3.5 text-blurple-bright" />
+                          <User className="h-3.5 w-3.5 text-[#38BDF8]" />
                           My Profile
                         </Link>
                         <button
@@ -255,7 +197,7 @@ export function AppShell({
                             setMenuOpen(false);
                             await logout();
                           }}
-                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-300 transition hover:bg-rose-500/15"
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-rose-300 transition hover:bg-rose-500/15"
                         >
                           <LogOut className="h-3.5 w-3.5" />
                           Log Out
@@ -267,23 +209,23 @@ export function AppShell({
               ) : (
                 <a
                   href="/api/auth/discord"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#5865F2] px-4 py-2 text-xs font-bold text-white shadow-glowBlurple transition hover:bg-[#4752C4]"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#5865F2] px-4 py-2 text-xs font-bold text-white shadow-glowBlurple transition hover:-translate-y-0.5 hover:bg-[#4752C4]"
                 >
                   <DiscordIcon className="h-4 w-4" />
                   <span>Login with Discord</span>
                 </a>
               )}
             </div>
-          </header>
+          </div>
+        </header>
 
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-            {children}
-          </main>
-        </div>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6 lg:px-8">
+          {children}
+        </main>
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-white/[0.08] bg-[#16161a]/95 py-2 backdrop-blur-xl lg:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-violet-500/20 bg-[#0b0c1c]/95 py-2 backdrop-blur-xl md:hidden">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active =
@@ -292,8 +234,9 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[11px] font-medium ${
-                active ? "text-spotify" : "text-zinc-400"
+              onClick={item.href === "/upload" ? handleUploadClick : undefined}
+              className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[11px] font-semibold ${
+                active ? "text-[#38BDF8]" : "text-[#CBD5E1]/70"
               }`}
             >
               <Icon className="h-4 w-4" />
