@@ -19,10 +19,11 @@ export async function GET(
 
   const sessionMember = await getSessionMember();
 
+  const decodedId = decodeURIComponent(itunesId);
   const rows = await prisma.review.findMany({
     where: {
       itemType,
-      itunesId: decodeURIComponent(itunesId),
+      itunesId: decodedId,
     },
     include: {
       member: { select: PUBLIC_MEMBER_SELECT },
@@ -31,13 +32,51 @@ export async function GET(
     orderBy: { updatedAt: "desc" },
   });
 
-  if (rows.length === 0) {
+  const existingMemberIds = new Set(rows.map((r) => r.memberId));
+  const fallbackTrackRows =
+    itemType === "song"
+      ? (
+          await prisma.albumTrackRating.findMany({
+            where: { trackId: decodedId },
+            include: {
+              review: {
+                include: { member: { select: PUBLIC_MEMBER_SELECT } },
+              },
+            },
+            orderBy: { review: { updatedAt: "desc" } },
+          })
+        ).filter((tr) => !existingMemberIds.has(tr.review.memberId))
+      : [];
+
+  if (rows.length === 0 && fallbackTrackRows.length === 0) {
     return NextResponse.json({ error: "No reviews found" }, { status: 404 });
   }
 
-  const first = rows[0];
-  const ratingSum = rows.reduce((s, r) => s + r.overallRating, 0);
-  const serverAverage = round1(ratingSum / rows.length);
+  const allReviews = [
+    ...rows.map(toReviewDTO),
+    ...fallbackTrackRows.map((tr) =>
+      toReviewDTO({
+        id: `track-${tr.id}`,
+        memberId: tr.review.memberId,
+        itemType: "song",
+        itunesId: tr.trackId,
+        title: tr.trackTitle,
+        artist: tr.review.artist,
+        artworkUrl: tr.review.artworkUrl,
+        previewUrl: null,
+        overallRating: tr.rating,
+        comment: tr.note || "",
+        createdAt: tr.review.createdAt,
+        updatedAt: tr.review.updatedAt,
+        member: tr.review.member,
+        trackRatings: [],
+      })
+    ),
+  ].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  const first = allReviews[0];
+  const ratingSum = allReviews.reduce((s, r) => s + r.overallRating, 0);
+  const serverAverage = round1(ratingSum / allReviews.length);
 
   const trackMap = new Map<
     string,
@@ -74,9 +113,8 @@ export async function GET(
     }))
     .sort((a, b) => a.trackNumber - b.trackNumber);
 
-  const reviews = rows.map(toReviewDTO);
   const myReview = sessionMember
-    ? reviews.find((r) => r.memberId === sessionMember.id) ?? null
+    ? allReviews.find((r) => r.memberId === sessionMember.id) ?? null
     : null;
 
   return NextResponse.json({
@@ -86,12 +124,12 @@ export async function GET(
       title: first.title,
       artist: first.artist,
       artworkUrl: first.artworkUrl,
-      previewUrl: rows.find((r) => r.previewUrl)?.previewUrl ?? null,
+      previewUrl: allReviews.find((r) => r.previewUrl)?.previewUrl ?? null,
       serverAverage,
-      reviewCount: rows.length,
+      reviewCount: allReviews.length,
     },
     trackLeaderboard,
-    reviews,
+    reviews: allReviews,
     myReview,
   });
 }

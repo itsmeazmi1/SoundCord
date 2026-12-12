@@ -32,6 +32,26 @@ export async function GET(req: NextRequest) {
     orderBy: { updatedAt: "desc" },
   });
 
+  const existingSongKeys = new Set(
+    rows
+      .filter((r) => r.itemType === "song")
+      .map((r) => `${r.memberId}::${r.itunesId}`)
+  );
+
+  // Backfill compatibility: include album track ratings in Songs when a member
+  // hasn't created/synced a dedicated "song" Review row yet.
+  const fallbackTrackRows =
+    !itemTypeParam || itemTypeParam === "all" || itemTypeParam === "song"
+      ? await prisma.albumTrackRating.findMany({
+          include: {
+            review: {
+              include: { member: { select: PUBLIC_MEMBER_SELECT } },
+            },
+          },
+          orderBy: { review: { updatedAt: "desc" } },
+        })
+      : [];
+
   interface GroupedBucket {
     itemType: ReviewItemType;
     itunesId: string;
@@ -104,6 +124,43 @@ export async function GET(req: NextRequest) {
     grouped.set(key, existing);
   }
 
+  for (const tr of fallbackTrackRows) {
+    const memberSongKey = `${tr.review.memberId}::${tr.trackId}`;
+    if (existingSongKeys.has(memberSongKey)) continue;
+    existingSongKeys.add(memberSongKey);
+
+    const key = `song::${tr.trackId}`;
+    const existing: GroupedBucket = grouped.get(key) ?? {
+      itemType: "song",
+      itunesId: tr.trackId,
+      title: tr.trackTitle,
+      artist: tr.review.artist,
+      artworkUrl: tr.review.artworkUrl,
+      previewUrl: null,
+      ratingSum: 0,
+      reviewCount: 0,
+      latestReviewAt: tr.review.updatedAt,
+      reviewers: [] as ListenerAvatar[],
+      trackAgg: new Map(),
+    };
+
+    existing.ratingSum += tr.rating;
+    existing.reviewCount += 1;
+    if (tr.review.updatedAt > existing.latestReviewAt) {
+      existing.latestReviewAt = tr.review.updatedAt;
+    }
+    if (!existing.reviewers.some((rev) => rev.id === tr.review.member.id)) {
+      existing.reviewers.push({
+        id: tr.review.member.id,
+        discordId: tr.review.member.discordId,
+        username: tr.review.member.username,
+        displayName: tr.review.member.displayName,
+        avatarUrl: tr.review.member.avatarUrl,
+      });
+    }
+    grouped.set(key, existing);
+  }
+
   const items: AggregatedReviewItem[] = Array.from(grouped.values()).map((g) => {
     let standoutTrack: { trackTitle: string; averageRating: number } | null = null;
     if (g.itemType === "album" && g.trackAgg.size > 0) {
@@ -167,6 +224,7 @@ interface TrackRatingPayload {
   trackTitle: string;
   rating: number;
   note?: string | null;
+  previewUrl?: string | null;
 }
 
 export async function POST(req: NextRequest) {
@@ -252,6 +310,10 @@ export async function POST(req: NextRequest) {
                 typeof tr.note === "string" && tr.note.trim()
                   ? tr.note.trim().slice(0, 140)
                   : null,
+              previewUrl:
+                typeof tr.previewUrl === "string" && /^https?:\/\//i.test(tr.previewUrl)
+                  ? tr.previewUrl.trim()
+                  : null,
             }))
         : [];
 
@@ -267,44 +329,98 @@ export async function POST(req: NextRequest) {
         select: { id: true },
       });
 
-      if (existing) {
-        await tx.albumTrackRating.deleteMany({
-          where: { reviewId: existing.id },
-        });
-        return tx.review.update({
-          where: { id: existing.id },
-          data: {
-            title,
-            artist,
-            artworkUrl,
-            previewUrl,
-            overallRating: cleanOverall,
-            comment,
-            trackRatings: {
-              create: validTrackRatings,
+      const dbTrackRows = validTrackRatings.map((tr) => ({
+        trackNumber: tr.trackNumber,
+        trackId: tr.trackId,
+        trackTitle: tr.trackTitle,
+        rating: tr.rating,
+        note: tr.note,
+      }));
+
+      const savedAlbumOrSong = existing
+        ? await (async () => {
+            await tx.albumTrackRating.deleteMany({
+              where: { reviewId: existing.id },
+            });
+            return tx.review.update({
+              where: { id: existing.id },
+              data: {
+                title,
+                artist,
+                artworkUrl,
+                previewUrl,
+                overallRating: cleanOverall,
+                comment,
+                trackRatings: {
+                  create: dbTrackRows,
+                },
+              },
+              include: REVIEW_INCLUDE,
+            });
+          })()
+        : await tx.review.create({
+            data: {
+              memberId: sessionMember.id,
+              itemType,
+              itunesId,
+              title,
+              artist,
+              artworkUrl,
+              previewUrl,
+              overallRating: cleanOverall,
+              comment,
+              trackRatings: {
+                create: dbTrackRows,
+              },
             },
-          },
-          include: REVIEW_INCLUDE,
-        });
+            include: REVIEW_INCLUDE,
+          });
+
+      // Also sync scored album tracks directly into Song reviews so they appear in Songs tab
+      if (itemType === "album" && validTrackRatings.length > 0) {
+        for (const tr of validTrackRatings) {
+          const existingSong = await tx.review.findUnique({
+            where: {
+              memberId_itemType_itunesId: {
+                memberId: sessionMember.id,
+                itemType: "song",
+                itunesId: tr.trackId,
+              },
+            },
+            select: { id: true, comment: true, previewUrl: true },
+          });
+
+          if (existingSong) {
+            await tx.review.update({
+              where: { id: existingSong.id },
+              data: {
+                title: tr.trackTitle,
+                artist,
+                artworkUrl,
+                previewUrl: tr.previewUrl || existingSong.previewUrl,
+                overallRating: tr.rating,
+                comment: tr.note ?? existingSong.comment,
+              },
+            });
+          } else {
+            await tx.review.create({
+              data: {
+                memberId: sessionMember.id,
+                itemType: "song",
+                itunesId: tr.trackId,
+                title: tr.trackTitle,
+                artist,
+                artworkUrl,
+                previewUrl: tr.previewUrl,
+                overallRating: tr.rating,
+                comment: tr.note || "",
+              },
+            });
+          }
+        }
       }
 
-      return tx.review.create({
-        data: {
-          memberId: sessionMember.id,
-          itemType,
-          itunesId,
-          title,
-          artist,
-          artworkUrl,
-          previewUrl,
-          overallRating: cleanOverall,
-          comment,
-          trackRatings: {
-            create: validTrackRatings,
-          },
-        },
-        include: REVIEW_INCLUDE,
-      });
+      return savedAlbumOrSong;
     });
 
     return NextResponse.json({ review: toReviewDTO(saved) }, { status: 201 });

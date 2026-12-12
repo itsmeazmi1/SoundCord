@@ -12,6 +12,7 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { StudioEqRating } from "@/components/StudioEqRating";
 import type { ReviewDTO, ReviewItemType } from "@/lib/types";
 
 interface SongSearchItem {
@@ -34,6 +35,7 @@ interface AlbumTrackDraft {
   trackNumber: number;
   trackId: string;
   trackTitle: string;
+  previewUrl?: string | null;
   rating: number | null;
   note: string;
 }
@@ -76,14 +78,14 @@ export function ReviewComposerModal({
   const [error, setError] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
 
   const stopPreview = () => {
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
     }
-    setPreviewPlaying(false);
+    setPlayingTrackId(null);
   };
 
   useEffect(() => {
@@ -124,6 +126,7 @@ export function ReviewComposerModal({
               trackNumber: number;
               trackId: string;
               trackTitle: string;
+              previewUrl?: string | null;
             }>;
             if (loaded.length > 0) {
               setTracks(
@@ -133,6 +136,7 @@ export function ReviewComposerModal({
                     trackNumber: t.trackNumber,
                     trackId: t.trackId,
                     trackTitle: t.trackTitle,
+                    previewUrl: t.previewUrl ?? null,
                     rating: match ? match.rating : null,
                     note: match?.note || "",
                   };
@@ -222,12 +226,14 @@ export function ReviewComposerModal({
         trackNumber: number;
         trackId: string;
         trackTitle: string;
+        previewUrl?: string | null;
       }>;
       setTracks(
         loaded.map((t) => ({
           trackNumber: t.trackNumber,
           trackId: t.trackId,
           trackTitle: t.trackTitle,
+          previewUrl: t.previewUrl ?? null,
           rating: null,
           note: "",
         }))
@@ -249,24 +255,25 @@ export function ReviewComposerModal({
 
   if (!open) return null;
 
-  const toggleSongPreview = () => {
-    const url = selected?.previewUrl;
+  const toggleAudioPreview = (trackKey: string, url?: string | null) => {
     if (!url) return;
-    if (!audioRef.current) {
-      const audio = new Audio(url);
-      audio.volume = 0.7;
-      audio.addEventListener("ended", () => setPreviewPlaying(false));
-      audioRef.current = audio;
-    }
-    if (previewPlaying) {
+    if (playingTrackId === trackKey && audioRef.current) {
       audioRef.current.pause();
-      setPreviewPlaying(false);
-    } else {
-      audioRef.current
-        .play()
-        .then(() => setPreviewPlaying(true))
-        .catch(() => setPreviewPlaying(false));
+      setPlayingTrackId(null);
+      return;
     }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    const audio = new Audio(url);
+    audio.volume = 0.7;
+    audio.addEventListener("ended", () => setPlayingTrackId(null));
+    audioRef.current = audio;
+    audio
+      .play()
+      .then(() => setPlayingTrackId(trackKey))
+      .catch(() => setPlayingTrackId(null));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -299,6 +306,7 @@ export function ReviewComposerModal({
                     trackNumber: t.trackNumber,
                     trackId: t.trackId,
                     trackTitle: t.trackTitle,
+                    previewUrl: t.previewUrl ?? null,
                     rating: t.rating!,
                     note: t.note.trim() || null,
                   }))
@@ -547,15 +555,17 @@ export function ReviewComposerModal({
                   {selected.itemType === "song" && selected.previewUrl && (
                     <button
                       type="button"
-                      onClick={toggleSongPreview}
+                      onClick={() =>
+                        toggleAudioPreview(selected.itunesId, selected.previewUrl)
+                      }
                       className="btn-primary-gradient inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
                     >
-                      {previewPlaying ? (
+                      {playingTrackId === selected.itunesId ? (
                         <Pause className="h-3.5 w-3.5" />
                       ) : (
                         <Play className="h-3.5 w-3.5" />
                       )}
-                      {previewPlaying ? "Pause" : "30s Preview"}
+                      {playingTrackId === selected.itunesId ? "Pause" : "30s Preview"}
                     </button>
                   )}
 
@@ -620,68 +630,70 @@ export function ReviewComposerModal({
                     </p>
                   ) : (
                     <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-                      {tracks.map((tr) => (
+                      {tracks.map((tr) => {
+                        const isTrackPlaying = playingTrackId === tr.trackId;
+                        return (
                         <div
                           key={tr.trackId}
                           className="rounded-xl border border-violet-500/[0.14] bg-[#111226]/85 p-3"
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                             <div className="flex min-w-0 flex-1 items-center gap-2.5">
                               <span className="font-telemetry w-6 shrink-0 text-xs font-bold text-[#A5B4FC]">
                                 {String(tr.trackNumber).padStart(2, "0")}
                               </span>
+                              {tr.previewUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    toggleAudioPreview(tr.trackId, tr.previewUrl)
+                                  }
+                                  aria-label={
+                                    isTrackPlaying
+                                      ? `Pause ${tr.trackTitle}`
+                                      : `Play ${tr.trackTitle}`
+                                  }
+                                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition ${
+                                    isTrackPlaying
+                                      ? "border-sky-400 bg-sky-400/20 text-[#38BDF8]"
+                                      : "border-violet-500/25 bg-[#090914] text-[#A5B4FC] hover:text-white"
+                                  }`}
+                                >
+                                  {isTrackPlaying ? (
+                                    <Pause className="h-3 w-3 fill-current" />
+                                  ) : (
+                                    <Play className="ml-0.5 h-3 w-3 fill-current" />
+                                  )}
+                                </button>
+                              )}
                               <span className="truncate text-xs font-bold text-[#F8FAFC]">
                                 {tr.trackTitle}
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="range"
-                                min={1}
-                                max={10}
-                                step={0.5}
-                                value={tr.rating ?? 7}
-                                onChange={(e) => {
-                                  const val = Number(e.target.value);
-                                  setTracks((prev) =>
-                                    prev.map((x) =>
-                                      x.trackId === tr.trackId
-                                        ? { ...x, rating: val }
-                                        : x
-                                    )
-                                  );
-                                }}
-                                aria-label={`Rate ${tr.trackTitle}`}
-                                className="h-1.5 w-24 cursor-pointer accent-[#8B5CF6]"
-                              />
-                              <span
-                                className={`font-telemetry w-14 rounded-lg border px-2 py-0.5 text-center text-xs font-extrabold ${
-                                  tr.rating !== null
-                                    ? "border-violet-400/40 bg-violet-500/20 text-[#38BDF8]"
-                                    : "border-violet-500/15 bg-[#090914] text-slate-500"
-                                }`}
-                              >
-                                {tr.rating !== null ? `${tr.rating.toFixed(1)}` : "—"}
-                              </span>
-                              {tr.rating !== null && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setTracks((prev) =>
-                                      prev.map((x) =>
-                                        x.trackId === tr.trackId
-                                          ? { ...x, rating: null }
-                                          : x
-                                      )
-                                    )
-                                  }
-                                  className="text-[10px] text-slate-400 hover:text-rose-300"
-                                >
-                                  Clear
-                                </button>
-                              )}
-                            </div>
+                            <StudioEqRating
+                              size="md"
+                              value={tr.rating}
+                              ariaLabel={`Rate ${tr.trackTitle}`}
+                              onChange={(val) =>
+                                setTracks((prev) =>
+                                  prev.map((x) =>
+                                    x.trackId === tr.trackId
+                                      ? { ...x, rating: val }
+                                      : x
+                                  )
+                                )
+                              }
+                              onClear={() =>
+                                setTracks((prev) =>
+                                  prev.map((x) =>
+                                    x.trackId === tr.trackId
+                                      ? { ...x, rating: null }
+                                      : x
+                                  )
+                                )
+                              }
+                            />
                           </div>
 
                           <input
@@ -702,7 +714,8 @@ export function ReviewComposerModal({
                             className="mt-2 w-full rounded-lg border border-violet-500/15 bg-[#090914]/75 px-2.5 py-1.5 text-[11px] text-[#CBD5E1] placeholder-slate-500 outline-none focus:border-[#3B82F6]"
                           />
                         </div>
-                      ))}
+                      );
+                      })}
                     </div>
                   )}
                 </div>
@@ -710,7 +723,7 @@ export function ReviewComposerModal({
 
               {/* Overall Rating + Written Review */}
               <div className="space-y-4 rounded-2xl border border-violet-500/20 bg-[#090914]/75 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-2.5">
                   <div>
                     <label className="block text-xs font-extrabold uppercase tracking-wider text-[#F8FAFC]">
                       {selected.itemType === "album"
@@ -718,24 +731,16 @@ export function ReviewComposerModal({
                         : "Song Rating (1.0 – 10.0)"}
                     </label>
                     <p className="text-[11px] text-[#CBD5E1]/75">
-                      Your final verdict counts toward the Server Average Score.
+                      Click or scrub across the Studio EQ meter; tap +.5 to fine-tune half points.
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="range"
-                      min={1}
-                      max={10}
-                      step={0.5}
-                      value={overallRating}
-                      onChange={(e) => setOverallRating(Number(e.target.value))}
-                      className="h-2 w-32 cursor-pointer accent-[#3B82F6]"
-                    />
-                    <div className="btn-primary-gradient font-telemetry rounded-xl px-3.5 py-1.5 text-sm font-black">
-                      {overallRating.toFixed(1)} / 10
-                    </div>
-                  </div>
+                  <StudioEqRating
+                    size="lg"
+                    value={overallRating}
+                    ariaLabel="Overall rating"
+                    onChange={setOverallRating}
+                  />
                 </div>
 
                 <div>
