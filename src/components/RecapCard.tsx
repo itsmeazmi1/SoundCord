@@ -1,0 +1,412 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import {
+  Check,
+  Clock,
+  Disc3,
+  Expand,
+  Headphones,
+  MessageSquare,
+  Pencil,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useAuth } from "./AuthContext";
+import type { RecapDTO } from "@/lib/types";
+
+export function RecapCard({
+  recap,
+  onToggleReaction,
+  onAddComment,
+  onEditComment,
+  onDeleteComment,
+  onEditRecap,
+  onDeleteRecap,
+  onOpenDetail,
+}: {
+  recap: RecapDTO;
+  onToggleReaction: (recapId: string, emoji: string) => Promise<void>;
+  onAddComment: (recapId: string, content: string) => Promise<void>;
+  onEditComment?: (recapId: string, commentId: string, content: string) => Promise<void>;
+  onDeleteComment?: (recapId: string, commentId: string) => Promise<void>;
+  onEditRecap?: (recap: RecapDTO) => void;
+  onDeleteRecap?: (recapId: string) => Promise<void>;
+  onOpenDetail: (recap: RecapDTO) => void;
+}) {
+  const { member, openAuthModal } = useAuth();
+  const [commentInput, setCommentInput] = useState("");
+  const [showComments, setShowComments] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentText, setEditingCommentText] = useState("");
+
+  const isTunesimo = recap.platform === "tunesimo";
+  const isOwner = Boolean(member && member.id === recap.memberId);
+
+  const handleCommentSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!member) {
+      openAuthModal("Sign in with Discord to post comments on recaps.");
+      return;
+    }
+    if (!commentInput.trim()) return;
+    setPosting(true);
+    try {
+      await onAddComment(recap.id, commentInput.trim());
+      setCommentInput("");
+      setShowComments(true);
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  return (
+    <article className="glass-card-hover group flex flex-col overflow-hidden rounded-2xl">
+      {/* Card Header: Member + Platform/Timeframe Pills + Owner Controls */}
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
+        <Link
+          href={`/members/${recap.member.id}`}
+          className="flex min-w-0 items-center gap-2.5"
+        >
+          <img
+            src={recap.member.avatarUrl}
+            alt={recap.member.displayName}
+            className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/15 transition group-hover:ring-spotify/50"
+          />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-sm font-bold text-white hover:underline">
+                {recap.member.displayName}
+              </span>
+              <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
+                {recap.member.roleLabel}
+              </span>
+            </div>
+            <p className="font-telemetry truncate text-[11px] text-zinc-400">
+              @{recap.member.username} • {recap.periodLabel}
+            </p>
+          </div>
+        </Link>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {isOwner && (
+            <div className="flex items-center gap-1">
+              {onEditRecap && (
+                <button
+                  type="button"
+                  onClick={() => onEditRecap(recap)}
+                  title="Edit recap"
+                  aria-label="Edit recap"
+                  className="rounded-lg bg-white/[0.05] p-1.5 text-zinc-300 transition hover:bg-blurple/25 hover:text-white"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              )}
+              {onDeleteRecap && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteRecap(recap.id)}
+                  title="Delete recap"
+                  aria-label="Delete recap"
+                  className="rounded-lg bg-white/[0.05] p-1.5 text-zinc-300 transition hover:bg-rose-500/20 hover:text-rose-300"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-col items-end gap-1">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                isTunesimo
+                  ? "bg-pink-500/20 text-pink-300 ring-1 ring-pink-500/35"
+                  : "bg-spotify/20 text-spotify-bright ring-1 ring-spotify/35"
+              }`}
+            >
+              {recap.platform}
+            </span>
+            <span className="rounded-full bg-blurple/15 px-2 py-0.5 text-[10px] font-semibold capitalize text-blurple-bright">
+              {recap.timeframe}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Graphic Preview (Clickable to open Detail Lightbox) */}
+      <div
+        onClick={() => onOpenDetail(recap)}
+        className="relative cursor-pointer overflow-hidden bg-[#0e0f14]"
+      >
+        {recap.imageUrl ? (
+          <div className="relative aspect-[580/400] w-full overflow-hidden">
+            <img
+              src={recap.imageUrl}
+              alt={`${recap.member.displayName}'s ${recap.platform} recap`}
+              className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#18181b] via-transparent to-transparent opacity-70" />
+          </div>
+        ) : (
+          <div className="flex aspect-[580/320] flex-col justify-between bg-gradient-to-br from-[#161722] via-[#14151a] to-[#0f1713] p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
+                {recap.timeframe} summary
+              </span>
+              <Disc3
+                className={`h-5 w-5 ${
+                  isTunesimo ? "text-pink-400" : "text-spotify"
+                }`}
+              />
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-wider text-zinc-400">
+                #1 Artist
+              </p>
+              <p className="truncate text-2xl font-extrabold text-white">
+                {recap.topArtist}
+              </p>
+              <p className="mt-1 truncate text-xs text-zinc-300">
+                Top Track:{" "}
+                <span className="font-semibold text-white">{recap.topTrack}</span>
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {recap.genres.slice(0, 3).map((g) => (
+                <span
+                  key={g}
+                  className="rounded-full bg-white/[0.07] px-2.5 py-0.5 text-[11px] font-medium text-zinc-200"
+                >
+                  {g}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-black/65 px-2 py-1 text-[11px] font-medium text-zinc-200 opacity-0 backdrop-blur-md transition group-hover:opacity-100">
+          <Expand className="h-3 w-3" />
+          Expand
+        </span>
+      </div>
+
+      {/* Structured Stat Strip */}
+      <div className="flex flex-1 flex-col justify-between p-4">
+        <div>
+          <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/[0.06] bg-[#121212]/70 p-2.5 text-xs">
+            <div className="min-w-0">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Top Artist
+              </span>
+              <span className="block truncate font-bold text-white">
+                {recap.topArtist}
+              </span>
+            </div>
+            <div className="min-w-0">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Top Track
+              </span>
+              <span className="block truncate font-semibold text-zinc-200">
+                {recap.topTrack}
+              </span>
+            </div>
+            <div className="min-w-0 text-right">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Genre
+              </span>
+              <span className="block truncate font-semibold text-spotify-bright">
+                {recap.topGenre}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-2.5 flex items-center justify-between text-xs text-zinc-400">
+            <span className="font-telemetry inline-flex items-center gap-1.5 font-semibold text-zinc-200">
+              <Clock className="h-3.5 w-3.5 text-spotify" />
+              {recap.totalMinutes.toLocaleString()} MIN
+            </span>
+            <span className="font-telemetry inline-flex items-center gap-1.5">
+              <Headphones className="h-3.5 w-3.5 text-blurple-bright" />
+              {recap.totalStreams.toLocaleString()}x STREAMS
+            </span>
+          </div>
+
+          {recap.caption && (
+            <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-zinc-300">
+              {recap.caption}
+            </p>
+          )}
+        </div>
+
+        {/* Reactions & Comments Footer */}
+        <div className="mt-4 space-y-3 border-t border-white/[0.07] pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {recap.reactions.map((rx) => (
+                <button
+                  key={rx.emoji}
+                  type="button"
+                  onClick={() => {
+                    if (!member) {
+                      openAuthModal("Log in with Discord to react to recaps.");
+                      return;
+                    }
+                    onToggleReaction(recap.id, rx.emoji);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold transition ${
+                    rx.reactedByMe
+                      ? "border-blurple bg-blurple/25 text-white"
+                      : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/25 hover:bg-white/[0.09]"
+                  }`}
+                >
+                  <span>{rx.emoji}</span>
+                  <span className="text-[11px]">{rx.count}</span>
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowComments(!showComments)}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>{recap.comments.length}</span>
+            </button>
+          </div>
+
+          {/* Latest Comment Preview or Expanded Thread */}
+          {(showComments || recap.comments.length > 0) && (
+            <div className="space-y-1.5">
+              {(showComments ? recap.comments : recap.comments.slice(-1)).map((c) => {
+                const isCommentOwner = Boolean(member && member.id === c.memberId);
+                const isEditingThis = editingCommentId === c.id;
+
+                return (
+                  <div
+                    key={c.id}
+                    className="flex items-start justify-between gap-2 rounded-xl bg-white/[0.03] px-2.5 py-1.5 text-xs"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <img
+                        src={c.member.avatarUrl}
+                        alt={c.member.displayName}
+                        className="mt-0.5 h-5 w-5 shrink-0 rounded-full object-cover"
+                      />
+                      {isEditingThis ? (
+                        <div className="flex flex-1 items-center gap-1">
+                          <input
+                            type="text"
+                            value={editingCommentText}
+                            onChange={(e) => setEditingCommentText(e.target.value)}
+                            maxLength={280}
+                            className="min-w-0 flex-1 rounded-lg border border-white/15 bg-[#121212] px-2 py-1 text-xs text-white outline-none focus:border-blurple"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (onEditComment && editingCommentText.trim()) {
+                                await onEditComment(
+                                  recap.id,
+                                  c.id,
+                                  editingCommentText.trim()
+                                );
+                              }
+                              setEditingCommentId(null);
+                            }}
+                            aria-label="Save comment"
+                            className="rounded p-1 text-spotify hover:bg-white/10"
+                          >
+                            <Check className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingCommentId(null)}
+                            aria-label="Cancel edit"
+                            className="rounded p-1 text-zinc-400 hover:bg-white/10"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="min-w-0 text-zinc-300">
+                          <span className="mr-1.5 font-bold text-white">
+                            {c.member.displayName}
+                          </span>
+                          {c.content}
+                        </p>
+                      )}
+                    </div>
+
+                    {isCommentOwner && !isEditingThis && showComments && (
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {onEditComment && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingCommentId(c.id);
+                              setEditingCommentText(c.content);
+                            }}
+                            aria-label="Edit comment"
+                            className="rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                        )}
+                        {onDeleteComment && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteComment(recap.id, c.id)}
+                            aria-label="Delete comment"
+                            className="rounded p-1 text-zinc-400 hover:bg-rose-500/20 hover:text-rose-300"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {showComments &&
+            (member ? (
+              <form onSubmit={handleCommentSubmit} className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={commentInput}
+                  onChange={(e) => setCommentInput(e.target.value)}
+                  placeholder="Hype or roast..."
+                  maxLength={280}
+                  className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#121212] px-3 py-1.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-blurple"
+                />
+                <button
+                  type="submit"
+                  disabled={posting}
+                  aria-label="Send comment"
+                  className="rounded-xl bg-blurple px-2.5 py-1.5 text-white transition hover:bg-blurple/90 disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  openAuthModal("Log in with Discord to comment on recaps.")
+                }
+                className="w-full rounded-xl border border-[#5865F2]/30 bg-[#5865F2]/10 py-1.5 text-xs font-semibold text-[#99aab5] transition hover:bg-[#5865F2]/20 hover:text-white"
+              >
+                Login with Discord to comment
+              </button>
+            ))}
+        </div>
+      </div>
+    </article>
+  );
+}

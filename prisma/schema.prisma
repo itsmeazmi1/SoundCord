@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Member {
+  id               String     @id @default(cuid())
+  discordId        String     @unique
+  username         String
+  displayName      String
+  avatarUrl        String
+  bannerColor      String     @default("#5865F2")
+  roleLabel        String     @default("Member")
+  favoritePlatform String     @default("stats.fm")
+  bio              String     @default("")
+  joinedAt         DateTime   @default(now())
+  recaps           Recap[]
+  reactions        Reaction[]
+  comments         Comment[]
+}
+
+model Recap {
+  id             String     @id @default(cuid())
+  memberId       String
+  member         Member     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  platform       String     // "tunesimo" | "stats.fm"
+  timeframe      String     // "weekly" | "monthly"
+  periodLabel    String     // e.g. "Dec 2 – Dec 8, 2026" or "November 2026"
+  monthYear      String     // e.g. "2026-12"
+  imageUrl       String?
+  topArtist      String
+  topTrack       String
+  topGenre       String
+  totalMinutes   Int
+  totalStreams   Int
+  topArtistsJson String     @default("[]")
+  topTracksJson  String     @default("[]")
+  genresJson     String     @default("[]")
+  caption        String?
+  rawJson        String?
+  createdAt      DateTime   @default(now())
+  reactions      Reaction[]
+  comments       Comment[]
+
+  @@index([platform])
+  @@index([timeframe])
+  @@index([monthYear])
+  @@index([memberId])
+}
+
+model Reaction {
+  id        String   @id @default(cuid())
+  recapId   String
+  recap     Recap    @relation(fields: [recapId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  emoji     String
+  createdAt DateTime @default(now())
+
+  @@unique([recapId, memberId, emoji])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  recapId   String
+  recap     Recap    @relation(fields: [recapId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime @default(now())
+}

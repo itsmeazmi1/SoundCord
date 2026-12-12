@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="580" height="660" viewBox="0 0 580 660">
+  <defs>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f1015" />
+      <stop offset="55%" stop-color="#16171d" />
+      <stop offset="100%" stop-color="#101218" />
+    </linearGradient>
+    <radialGradient id="topGlow" cx="18%" cy="12%" r="65%">
+      <stop offset="0%" stop-color="#1DB954" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#1DB954" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="bottomGlow" cx="85%" cy="88%" r="55%">
+      <stop offset="0%" stop-color="#5865F2" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#5865F2" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect width="580" height="660" rx="24" fill="url(#cardBg)" />
+  <rect width="580" height="660" rx="24" fill="url(#topGlow)" />
+  <rect width="580" height="660" rx="24" fill="url(#bottomGlow)" />
+  <rect x="1" y="1" width="578" height="658" rx="23" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="2" />
+
+  <!-- Header pills -->
+  <rect x="44" y="36" width="166" height="30" rx="15" fill="#1DB954" fill-opacity="0.18" stroke="#1DB954" stroke-opacity="0.55" />
+  <text x="127" y="56" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="800" letter-spacing="1.2" fill="#1DB954">STATS.FM WRAPPED</text>
+
+  <rect x="220" y="36" width="144" height="30" rx="15" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" />
+  <text x="292" y="56" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="0.9" fill="#D4D4D8">MONTHLY ARCHIVE</text>
+
+  <text x="536" y="56" text-anchor="end" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1AA">@leothekid</text>
+
+  <!-- Period Title -->
+  <text x="44" y="102" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="500" fill="#A1A1AA">November 2026</text>
+  <text x="44" y="142" font-family="Inter, system-ui, sans-serif" font-size="34" font-weight="800" letter-spacing="-0.8" fill="#FFFFFF">Fontaines D.C.</text>
+  <text x="44" y="168" font-family="Inter, system-ui, sans-serif" font-size="15" fill="#D4D4D8">Top Track: <tspan fill="#FFFFFF" font-weight="600">Starburster</tspan></text>
+
+  <!-- KPI Row -->
+  <rect x="44" y="190" width="156" height="68" rx="14" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)" />
+  <text x="60" y="214" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="0.8" fill="#9CA3AF">MINUTES</text>
+  <text x="60" y="244" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="800" fill="#FFFFFF">7,430</text>
+
+  <rect x="212" y="190" width="156" height="68" rx="14" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)" />
+  <text x="228" y="214" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="0.8" fill="#9CA3AF">STREAMS</text>
+  <text x="228" y="244" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="800" fill="#1DB954">1,890</text>
+
+  <rect x="380" y="190" width="156" height="68" rx="14" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)" />
+  <text x="396" y="214" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="0.8" fill="#9CA3AF">TOP GENRE</text>
+  <text x="396" y="242" font-family="Inter, system-ui, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF">Indie Rock</text>
+
+  <!-- Top Artists Section -->
+  <text x="44" y="282" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1" fill="#71717A">TOP ARTISTS</text>
+  
+    <text x="48" y="308" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="700" fill="#1DB954">01</text>
+    <text x="82" y="308" font-family="Inter, system-ui, sans-serif" font-size="16" font-weight="600" fill="#F4F4F5">Fontaines D.C.</text>
+    <rect x="275" y="297" width="195" height="10" rx="5" fill="#1DB954" opacity="0.9" />
+    <text x="530" y="308" text-anchor="end" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1AA">2,540m</text>
+
+    <text x="48" y="344" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="700" fill="#9CA3AF">02</text>
+    <text x="82" y="344" font-family="Inter, system-ui, sans-serif" font-size="16" font-weight="600" fill="#F4F4F5">Tame Impala</text>
+    <rect x="275" y="333" width="161" height="10" rx="5" fill="#5865F2" opacity="0.76" />
+    <text x="530" y="344" text-anchor="end" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1AA">1,620m</text>
+
+    <text x="48" y="380" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="700" fill="#9CA3AF">03</text>
+    <text x="82" y="380" font-family="Inter, system-ui, sans-serif" font-size="16" font-weight="600" fill="#F4F4F5">Jamie xx</text>
+    <rect x="275" y="369" width="127" height="10" rx="5" fill="#5865F2" opacity="0.62" />
+    <text x="530" y="380" text-anchor="end" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1AA">1,280m</text>
+
+    <text x="48" y="416" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="700" fill="#9CA3AF">04</text>
+    <text x="82" y="416" font-family="Inter, system-ui, sans-serif" font-size="16" font-weight="600" fill="#F4F4F5">The Strokes</text>
+    <rect x="275" y="405" width="93" height="10" rx="5" fill="#5865F2" opacity="0.48" />
+    <text x="530" y="416" text-anchor="end" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1AA">1,090m</text>
+
+    <text x="48" y="452" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="700" fill="#9CA3AF">05</text>
+    <text x="82" y="452" font-family="Inter, system-ui, sans-serif" font-size="16" font-weight="600" fill="#F4F4F5">Arctic Monkeys</text>
+    <rect x="275" y="441" width="59" height="10" rx="5" fill="#5865F2" opacity="0.33999999999999997" />
+    <text x="530" y="452" text-anchor="end" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1AA">900m</text>
+
+  <!-- Top Tracks Section -->
+  <text x="44" y="496" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1" fill="#71717A">ON HEAVY ROTATION</text>
+  
+    <rect x="44" y="508" width="492" height="26" rx="8" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.07)" />
+    <text x="58" y="526" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="600" fill="#E4E4E7">1. Starburster</text>
+    <text x="522" y="526" text-anchor="end" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#A1A1AA">Fontaines D.C.</text>
+
+    <rect x="44" y="540" width="492" height="26" rx="8" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.07)" />
+    <text x="58" y="558" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="600" fill="#E4E4E7">2. Let It Happen</text>
+    <text x="522" y="558" text-anchor="end" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#A1A1AA">Tame Impala</text>
+
+    <rect x="44" y="572" width="492" height="26" rx="8" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.07)" />
+    <text x="58" y="590" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="600" fill="#E4E4E7">3. Breathe</text>
+    <text x="522" y="590" text-anchor="end" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#A1A1AA">Jamie xx</text>
+
+  <!-- Footer -->
+  <text x="44" y="636" font-family="ui-monospace, monospace" font-size="11" fill="#71717A">ARCHIVED ON SOUNDCORD • DISCORD COMMUNITY</text>
+  <circle cx="526" cy="632" r="5" fill="#1DB954" />
+</svg>

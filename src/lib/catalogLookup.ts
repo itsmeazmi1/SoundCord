@@ -1,0 +1,258 @@
+import type { Platform, Timeframe } from "./types";
+
+export interface CatalogMatch {
+  title: string;
+  artist: string;
+  album?: string;
+  artworkUrl?: string;
+  genre?: string;
+  source: "itunes" | "musicbrainz";
+  score: number;
+}
+
+export interface ScannedTrackInput {
+  rawTitle: string;
+  rawArtist: string;
+  playCount?: number;
+  truncated?: boolean;
+}
+
+export interface ScannedTrackResult {
+  rawTitle: string;
+  rawArtist: string;
+  playCount?: number;
+  resolvedTitle: string;
+  resolvedArtist: string;
+  wasTruncated: boolean;
+  matches: CatalogMatch[];
+}
+
+export interface ScannedRecapResult {
+  platform: Platform;
+  timeframe?: Timeframe;
+  dateLabel: string;
+  monthYear?: string;
+  topArtists: { rank: number; name: string }[];
+  topTracks: ScannedTrackResult[];
+  topGenre?: string;
+  minutesPlayed?: number;
+  artistsPlayed?: number;
+  tracksPlayed?: number;
+}
+
+export function isTruncatedText(value: string): boolean {
+  const trimmed = value.trim();
+  return /(\.{2,}|…)$/.test(trimmed);
+}
+
+export function stripEllipsis(value: string): string {
+  return value.replace(/(\.{2,}|…)+$/g, "").trim();
+}
+
+function normalizeForMatch(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/['’`]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+interface ItunesResultItem {
+  trackName?: string;
+  artistName?: string;
+  collectionName?: string;
+  artworkUrl100?: string;
+  primaryGenreName?: string;
+}
+
+interface MusicBrainzRecordingItem {
+  title?: string;
+  "artist-credit"?: Array<{ name?: string }>;
+  releases?: Array<{ title?: string }>;
+}
+
+async function queryItunesCatalog(term: string): Promise<CatalogMatch[]> {
+  try {
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
+      term
+    )}&entity=song&limit=8`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { results?: ItunesResultItem[] };
+    return (data.results ?? [])
+      .filter((r) => r.trackName && r.artistName)
+      .map((r) => ({
+        title: r.trackName!.trim(),
+        artist: r.artistName!.trim(),
+        album: r.collectionName?.trim(),
+        artworkUrl: r.artworkUrl100,
+        genre: r.primaryGenreName,
+        source: "itunes" as const,
+        score: 0,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+async function queryMusicBrainzCatalog(
+  titlePrefix: string,
+  primaryArtist: string
+): Promise<CatalogMatch[]> {
+  try {
+    const parts: string[] = [];
+    if (titlePrefix) parts.push(`recording:${titlePrefix}*`);
+    if (primaryArtist) parts.push(`artist:${primaryArtist}`);
+    const query = parts.join(" AND ") || titlePrefix || primaryArtist;
+    if (!query) return [];
+
+    const url = `https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(
+      query
+    )}&fmt=json&limit=8`;
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "SoundCordRecapArchive/1.0 (https://localhost:3000)",
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      recordings?: MusicBrainzRecordingItem[];
+    };
+
+    return (data.recordings ?? [])
+      .filter((rec) => rec.title && rec["artist-credit"]?.length)
+      .map((rec) => {
+        const artistNames = (rec["artist-credit"] ?? [])
+          .map((ac) => ac.name)
+          .filter(Boolean)
+          .join(", ");
+        return {
+          title: rec.title!.trim(),
+          artist: artistNames || primaryArtist,
+          album: rec.releases?.[0]?.title?.trim(),
+          source: "musicbrainz" as const,
+          score: 0,
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
+function scoreMatch(
+  candidate: CatalogMatch,
+  titlePrefix: string,
+  artistParts: string[]
+): number {
+  const normCandTitle = normalizeForMatch(candidate.title);
+  const normCandArtist = normalizeForMatch(candidate.artist);
+  const normPrefix = normalizeForMatch(titlePrefix);
+  const primaryArtist = normalizeForMatch(artistParts[0] || "");
+
+  let score = candidate.source === "itunes" ? 5 : 0;
+
+  if (normPrefix) {
+    if (normCandTitle === normPrefix) score += 75;
+    else if (normCandTitle.startsWith(normPrefix)) score += 60;
+    else if (normCandTitle.includes(normPrefix)) score += 30;
+    else {
+      // Partial word overlap (helps if OCR dropped a letter like "Flowe A...")
+      const prefixWords = normPrefix.split(" ").filter((w) => w.length >= 2);
+      const matchedWords = prefixWords.filter((w) => normCandTitle.includes(w));
+      score += matchedWords.length * 14;
+    }
+  }
+
+  if (primaryArtist) {
+    if (normCandArtist === primaryArtist) score += 45;
+    else if (normCandArtist.includes(primaryArtist)) score += 35;
+    else if (primaryArtist.includes(normCandArtist)) score += 20;
+  }
+
+  for (let i = 1; i < artistParts.length; i++) {
+    const extra = normalizeForMatch(artistParts[i]);
+    if (extra && (normCandArtist.includes(extra) || normCandTitle.includes(extra))) {
+      score += 15;
+    }
+  }
+
+  return score;
+}
+
+export async function resolveTrackViaCatalog(
+  input: ScannedTrackInput
+): Promise<ScannedTrackResult> {
+  const rawTitle = input.rawTitle.trim();
+  const rawArtist = input.rawArtist.trim();
+  const wasTruncated = Boolean(
+    input.truncated || isTruncatedText(rawTitle) || isTruncatedText(rawArtist)
+  );
+
+  const cleanTitle = stripEllipsis(rawTitle);
+  const cleanArtistRaw = stripEllipsis(rawArtist);
+  const artistParts = cleanArtistRaw
+    .split(",")
+    .map((s) => stripEllipsis(s))
+    .filter(Boolean);
+  const primaryArtist = artistParts[0] || "";
+
+  if (!wasTruncated || (!cleanTitle && !primaryArtist)) {
+    return {
+      rawTitle,
+      rawArtist,
+      playCount: input.playCount,
+      resolvedTitle: cleanTitle || rawTitle,
+      resolvedArtist: cleanArtistRaw || rawArtist,
+      wasTruncated,
+      matches: [],
+    };
+  }
+
+  const searchTerm = [cleanTitle, primaryArtist].filter(Boolean).join(" ");
+  const [itunesCandidates, mbCandidates] = await Promise.all([
+    queryItunesCatalog(searchTerm),
+    queryMusicBrainzCatalog(cleanTitle, primaryArtist),
+  ]);
+
+  const combined = [...itunesCandidates, ...mbCandidates].map((c) => ({
+    ...c,
+    score: scoreMatch(c, cleanTitle, artistParts),
+  }));
+
+  // Deduplicate by normalized title + artist, keeping highest-scored entry
+  const deduped = new Map<string, CatalogMatch>();
+  for (const cand of combined.sort((a, b) => b.score - a.score)) {
+    const key = `${normalizeForMatch(cand.title)}::${normalizeForMatch(cand.artist)}`;
+    if (!deduped.has(key)) {
+      deduped.set(key, cand);
+    }
+  }
+
+  const normCleanTitle = normalizeForMatch(cleanTitle);
+  const minScore = normCleanTitle.length >= 4 ? 65 : 40;
+
+  const top3 = Array.from(deduped.values())
+    .filter((c) => c.score >= minScore)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+
+  const best = top3[0];
+  return {
+    rawTitle,
+    rawArtist,
+    playCount: input.playCount,
+    resolvedTitle: best ? best.title : rawTitle,
+    resolvedArtist: best ? best.artist : cleanArtistRaw,
+    wasTruncated,
+    matches: top3,
+  };
+}
+
+export async function resolveScannedTracks(
+  inputs: ScannedTrackInput[]
+): Promise<ScannedTrackResult[]> {
+  return Promise.all(inputs.map((t) => resolveTrackViaCatalog(t)));
+}

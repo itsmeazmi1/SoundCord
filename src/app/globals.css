@@ -1,0 +1,83 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #121212;
+  color: #f4f4f5;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Custom sleek dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #121212;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}
+
+@keyframes eqPulse1 {
+  0%, 100% { height: 28%; }
+  50% { height: 95%; }
+}
+
+@keyframes eqPulse2 {
+  0%, 100% { height: 85%; }
+  50% { height: 32%; }
+}
+
+@keyframes eqPulse3 {
+  0%, 100% { height: 48%; }
+  50% { height: 100%; }
+}
+
+@keyframes borderShift {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-[#18181b]/80 backdrop-blur-xl border border-white/[0.08] shadow-xl;
+  }
+
+  .glass-card-hover {
+    @apply glass-card transition-all duration-300 hover:border-white/[0.24] hover:-translate-y-1 hover:shadow-[0_18px_42px_-12px_rgba(29,185,84,0.22),0_12px_32px_-14px_rgba(88,101,242,0.25)];
+  }
+
+  .font-headline {
+    @apply font-display font-bold tracking-[-0.03em];
+  }
+
+  .font-telemetry {
+    @apply font-mono tabular-nums tracking-tight;
+  }
+
+  .eq-bar-1 {
+    animation: eqPulse1 0.9s ease-in-out infinite;
+  }
+  .eq-bar-2 {
+    animation: eqPulse2 0.72s ease-in-out infinite;
+  }
+  .eq-bar-3 {
+    animation: eqPulse3 1.05s ease-in-out infinite;
+  }
+  .glow-border-pulse {
+    animation: borderShift 3.2s ease-in-out infinite;
+  }
+}

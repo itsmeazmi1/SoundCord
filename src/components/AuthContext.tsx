@@ -1,0 +1,194 @@
+"use client";
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { AlertCircle, Lock, ShieldCheck, X } from "lucide-react";
+import { DiscordIcon } from "./DiscordIcon";
+import type { MemberSummary } from "@/lib/types";
+
+interface AuthContextValue {
+  member: MemberSummary | null;
+  discordOAuthConfigured: boolean;
+  guildGateEnabled: boolean;
+  loading: boolean;
+  authError: string | null;
+  openAuthModal: (reason?: string) => void;
+  closeAuthModal: () => void;
+  clearAuthError: () => void;
+  logout: () => Promise<void>;
+  refreshSession: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+const ERROR_MESSAGES: Record<string, string> = {
+  missing_oauth_config:
+    "Discord OAuth2 credentials are not set yet. Add DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET to your .env file with redirect URI /api/auth/callback/discord.",
+  oauth_state_invalid:
+    "Your Discord OAuth2 state check expired or was invalid. Please try logging in again.",
+  token_exchange_failed:
+    "Could not exchange the authorization code with Discord. Verify your DISCORD_CLIENT_SECRET and redirect URI.",
+  discord_user_failed:
+    "Failed to fetch your Discord profile. Please try again.",
+  guild_check_failed:
+    "Could not verify your Discord server membership. Please try again.",
+  guild_required:
+    "Access is restricted to members of this community's Discord server.",
+};
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [member, setMember] = useState<MemberSummary | null>(null);
+  const [discordOAuthConfigured, setDiscordOAuthConfigured] = useState(false);
+  const [guildGateEnabled, setGuildGateEnabled] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalReason, setModalReason] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const refreshSession = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/session", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setMember(data.member ?? null);
+      setDiscordOAuthConfigured(Boolean(data.discordOAuthConfigured));
+      setGuildGateEnabled(Boolean(data.guildGateEnabled));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshSession();
+  }, [refreshSession]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get("auth_error");
+    if (err) {
+      setAuthError(err);
+      setModalOpen(true);
+      params.delete("auth_error");
+      const cleanUrl = params.toString()
+        ? `${window.location.pathname}?${params.toString()}`
+        : window.location.pathname;
+      window.history.replaceState({}, "", cleanUrl);
+    }
+  }, []);
+
+  const openAuthModal = useCallback((reason?: string) => {
+    setModalReason(reason ?? null);
+    setModalOpen(true);
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    setModalOpen(false);
+    setModalReason(null);
+  }, []);
+
+  const logout = async () => {
+    await fetch("/api/auth/session", { method: "DELETE" });
+    setMember(null);
+  };
+
+  const errorMessage = authError
+    ? ERROR_MESSAGES[authError] || "Discord authentication failed. Please try again."
+    : null;
+
+  return (
+    <AuthContext.Provider
+      value={{
+        member,
+        discordOAuthConfigured,
+        guildGateEnabled,
+        loading,
+        authError,
+        openAuthModal,
+        closeAuthModal,
+        clearAuthError: () => setAuthError(null),
+        logout,
+        refreshSession,
+      }}
+    >
+      {children}
+
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          onClick={closeAuthModal}
+        >
+          <div
+            className="glass-card relative w-full max-w-md rounded-2xl border border-white/10 bg-[#18181b] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={closeAuthModal}
+              className="absolute right-4 top-4 rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+              aria-label="Close Discord login modal"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="mb-5 flex flex-col items-center text-center">
+              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#5865F2]/20 text-[#7289da] ring-1 ring-[#5865F2]/40">
+                <DiscordIcon className="h-8 w-8" />
+              </div>
+              <h2 className="text-xl font-extrabold text-white">
+                Sign in with Discord
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                {modalReason ||
+                  "Authenticate with your own Discord account to upload recaps, react, comment, and manage your archive."}
+              </p>
+            </div>
+
+            {errorMessage && (
+              <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <div>
+                  <p className="font-semibold text-amber-100">Discord OAuth Notice</p>
+                  <p className="mt-0.5 leading-relaxed text-amber-200/90">
+                    {errorMessage}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="mb-5 space-y-2 rounded-xl border border-white/[0.07] bg-[#121212]/80 p-3.5 text-xs text-zinc-300">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-spotify" />
+                <span>Encrypted HttpOnly, Secure session cookie</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Lock className="h-4 w-4 shrink-0 text-[#7289da]" />
+                <span>
+                  {guildGateEnabled
+                    ? "Verifies Discord identity & community server membership"
+                    : "Reads only your public Discord username & avatar"}
+                </span>
+              </div>
+            </div>
+
+            <a
+              href="/api/auth/discord"
+              className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#5865F2] px-4 py-3 text-sm font-bold text-white shadow-glowBlurple transition hover:bg-[#4752C4]"
+            >
+              <DiscordIcon className="h-5 w-5" />
+              Login with Discord
+            </a>
+
+            <p className="mt-3 text-center text-[11px] text-zinc-500">
+              You will be redirected to Discord’s official OAuth2 authorization screen.
+            </p>
+          </div>
+        </div>
+      )}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+  return ctx;
+}

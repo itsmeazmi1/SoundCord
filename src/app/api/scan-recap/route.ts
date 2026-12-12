@@ -1,0 +1,320 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSessionMember } from "@/lib/auth";
+import {
+  resolveScannedTracks,
+  type ScannedRecapResult,
+  type ScannedTrackInput,
+} from "@/lib/catalogLookup";
+import type { ExtractedRecapFields } from "@/lib/recapOcr";
+
+const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp"]);
+const MAX_BYTES = 8 * 1024 * 1024;
+
+interface GeminiScanPayload {
+  platform?: string;
+  timeframe?: string;
+  dateLabel?: string;
+  monthYear?: string;
+  topArtists?: Array<{ rank?: number; name?: string } | string>;
+  topTracks?: Array<{
+    rawTitle?: string;
+    rawArtist?: string;
+    playCount?: number;
+    truncated?: boolean;
+  }>;
+  topGenre?: string;
+  minutesPlayed?: number;
+  artistsPlayed?: number;
+  tracksPlayed?: number;
+}
+
+const MONTHS_MAP: Record<string, string> = {
+  january: "01", jan: "01", february: "02", feb: "02", march: "03", mar: "03",
+  april: "04", apr: "04", may: "05", june: "06", jun: "06", july: "07", jul: "07",
+  august: "08", aug: "08", september: "09", sep: "09", sept: "09", october: "10",
+  oct: "10", november: "11", nov: "11", december: "12", dec: "12",
+};
+
+function inferMonthYear(dateLabel: string): string | undefined {
+  const m = dateLabel.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b.*?\b(20\d{2})\b/i);
+  if (!m) return undefined;
+  const mm = MONTHS_MAP[m[1].toLowerCase()];
+  return mm ? `${m[2]}-${mm}` : undefined;
+}
+
+async function normalizeAndResolveScan(raw: {
+  platform?: string;
+  timeframe?: string;
+  dateLabel?: string;
+  monthYear?: string;
+  topArtists?: Array<{ rank?: number; name?: string } | string>;
+  topTracks?: ScannedTrackInput[];
+  topGenre?: string;
+  minutesPlayed?: number;
+  artistsPlayed?: number;
+  tracksPlayed?: number;
+}): Promise<ScannedRecapResult> {
+  const platform = /tunesimo/i.test(raw.platform || "") ? "tunesimo" : "stats.fm";
+  const rawTf = raw.timeframe || "";
+  const timeframe = /month/i.test(rawTf)
+    ? "monthly"
+    : /week/i.test(rawTf)
+      ? "weekly"
+      : undefined;
+
+  const topArtists = (raw.topArtists ?? [])
+    .map((item, idx) => {
+      if (typeof item === "string") {
+        return { rank: idx + 1, name: item.trim() };
+      }
+      return {
+        rank: typeof item.rank === "number" ? item.rank : idx + 1,
+        name: (item.name || "").trim(),
+      };
+    })
+    .filter((a) => a.name.length > 0)
+    .slice(0, 5);
+
+  const trackInputs: ScannedTrackInput[] = (raw.topTracks ?? [])
+    .filter((t) => t.rawTitle?.trim())
+    .slice(0, 5)
+    .map((t) => ({
+      rawTitle: t.rawTitle.trim(),
+      rawArtist: (t.rawArtist || topArtists[0]?.name || "").trim(),
+      playCount:
+        typeof t.playCount === "number" && t.playCount > 0
+          ? Math.round(t.playCount)
+          : undefined,
+      truncated: t.truncated,
+    }));
+
+  const resolvedTracks = await resolveScannedTracks(trackInputs);
+  const firstCatalogGenre = resolvedTracks[0]?.matches[0]?.genre;
+
+  const rawDateLabel = raw.dateLabel?.trim() || "";
+  const formattedDateLabel = rawDateLabel.replace(/^[a-z]/, (c) => c.toUpperCase());
+
+  return {
+    platform,
+    timeframe,
+    dateLabel: formattedDateLabel,
+    monthYear:
+      raw.monthYear && /^\d{4}-\d{2}$/.test(raw.monthYear)
+        ? raw.monthYear
+        : inferMonthYear(formattedDateLabel),
+    topArtists,
+    topTracks: resolvedTracks,
+    topGenre: raw.topGenre?.trim() || firstCatalogGenre || undefined,
+    minutesPlayed:
+      typeof raw.minutesPlayed === "number" && raw.minutesPlayed > 0
+        ? Math.round(raw.minutesPlayed)
+        : undefined,
+    artistsPlayed:
+      typeof raw.artistsPlayed === "number" && raw.artistsPlayed > 0
+        ? Math.round(raw.artistsPlayed)
+        : undefined,
+    tracksPlayed:
+      typeof raw.tracksPlayed === "number" && raw.tracksPlayed > 0
+        ? Math.round(raw.tracksPlayed)
+        : undefined,
+  };
+}
+
+export async function POST(req: NextRequest) {
+  const sessionMember = await getSessionMember();
+  if (!sessionMember) {
+    return NextResponse.json(
+      { error: "Authentication required." },
+      { status: 401 }
+    );
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const contentType = req.headers.get("content-type") || "";
+
+  // Mode A: Client-side Tesseract.js OCR fallback payload -> resolve truncated tracks via iTunes/MusicBrainz
+  if (contentType.includes("application/json")) {
+    try {
+      const body = (await req.json()) as { ocrExtracted?: ExtractedRecapFields };
+      const ocr = body.ocrExtracted;
+      if (!ocr) {
+        return NextResponse.json({ error: "Missing ocrExtracted" }, { status: 400 });
+      }
+
+      const topArtists = (
+        ocr.topArtists && ocr.topArtists.length > 0
+          ? ocr.topArtists
+          : ocr.topArtist
+            ? [ocr.topArtist]
+            : []
+      ).map((name, idx) => ({ rank: idx + 1, name }));
+
+      const topTracks: ScannedTrackInput[] =
+        ocr.topTracks && ocr.topTracks.length > 0
+          ? ocr.topTracks
+          : ocr.topTrack
+            ? [{ rawTitle: ocr.topTrack, rawArtist: ocr.topArtist || "" }]
+            : [];
+
+      const scanResult = await normalizeAndResolveScan({
+        platform: ocr.platform,
+        timeframe: ocr.timeframe,
+        dateLabel: ocr.periodLabel,
+        monthYear: ocr.monthYear,
+        topArtists,
+        topTracks,
+        topGenre: ocr.topGenre,
+        minutesPlayed: ocr.totalMinutes,
+        artistsPlayed: ocr.artistsPlayed,
+        tracksPlayed: ocr.totalStreams,
+      });
+
+      return NextResponse.json({
+        mode: "client_ocr",
+        configured: Boolean(apiKey),
+        scanResult,
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "Failed to resolve OCR fields" },
+        { status: 400 }
+      );
+    }
+  }
+
+  // Mode B: Multipart image scan via Gemini Vision (falls back to client_ocr if GEMINI_API_KEY unset)
+  if (!apiKey) {
+    return NextResponse.json({
+      mode: "client_ocr",
+      configured: false,
+    });
+  }
+
+  try {
+    const formData = await req.formData();
+    const file = formData.get("file");
+
+    if (!file || !(file instanceof File)) {
+      return NextResponse.json({ error: "No image file provided" }, { status: 400 });
+    }
+    if (!ALLOWED_MIME.has(file.type)) {
+      return NextResponse.json(
+        { error: "Unsupported image format" },
+        { status: 400 }
+      );
+    }
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json(
+        { error: "Image must be under 8 MB" },
+        { status: 400 }
+      );
+    }
+
+    const base64Data = Buffer.from(await file.arrayBuffer()).toString("base64");
+    const mimeType = file.type === "image/jpg" ? "image/jpeg" : file.type;
+
+    const prompt = `You are analyzing a music listening recap screenshot from Tunesimo or stats.fm.
+Read BOTH the text overlays AND the album cover artwork carefully (use album art text/visuals when titles or artist names are truncated with "...").
+
+Return ONLY valid JSON matching this schema (omit or set null for fields not visible):
+{
+  "platform": "tunesimo" | "stats.fm",
+  "timeframe": "weekly" | "monthly" | null (ONLY set if explicitly written as weekly/7 days or monthly/4 weeks/30 days; return null if only a month name like "november 2026" is shown),
+  "dateLabel": "exact date or month label visible on card, e.g. November 2026 or Dec 2 - Dec 8, 2026",
+  "monthYear": "YYYY-MM",
+  "topArtists": [{ "rank": 1, "name": "Artist Name" }, ...],
+  "topTracks": [
+    {
+      "rawTitle": "exact visible title text (preserve '...' if truncated, or full title if readable on cover art)",
+      "rawArtist": "exact visible artist text",
+      "playCount": integer or null,
+      "truncated": true if the title or artist ends in '...' or is cut off
+    }
+  ],
+  "topGenre": "string or null",
+  "minutesPlayed": integer or null,
+  "artistsPlayed": integer or null,
+  "tracksPlayed": integer or null
+}`;
+
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType, data: base64Data } },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.1,
+          },
+        }),
+      }
+    );
+
+    if (!geminiRes.ok) {
+      return NextResponse.json({
+        mode: "client_ocr",
+        configured: true,
+        fallback: true,
+      });
+    }
+
+    const payload = (await geminiRes.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+    };
+
+    const jsonText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!jsonText) {
+      return NextResponse.json({
+        mode: "client_ocr",
+        configured: true,
+        fallback: true,
+      });
+    }
+
+    const parsed = JSON.parse(jsonText) as GeminiScanPayload;
+    const scanResult = await normalizeAndResolveScan({
+      platform: parsed.platform,
+      timeframe: parsed.timeframe,
+      dateLabel: parsed.dateLabel,
+      monthYear: parsed.monthYear,
+      topArtists: parsed.topArtists,
+      topTracks: (parsed.topTracks ?? [])
+        .filter((t): t is Required<Pick<NonNullable<typeof t>, "rawTitle">> & typeof t => Boolean(t.rawTitle))
+        .map((t) => ({
+          rawTitle: t.rawTitle,
+          rawArtist: t.rawArtist || "",
+          playCount: t.playCount,
+          truncated: t.truncated,
+        })),
+      topGenre: parsed.topGenre,
+      minutesPlayed: parsed.minutesPlayed,
+      artistsPlayed: parsed.artistsPlayed,
+      tracksPlayed: parsed.tracksPlayed,
+    });
+
+    return NextResponse.json({
+      mode: "gemini_vision",
+      configured: true,
+      scanResult,
+    });
+  } catch {
+    return NextResponse.json({
+      mode: "client_ocr",
+      configured: true,
+      fallback: true,
+    });
+  }
+}
