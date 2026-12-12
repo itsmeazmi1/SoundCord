@@ -11,17 +11,50 @@ export interface TopTrackEntry {
   title: string;
   artist: string;
   streams?: number;
+  artworkUrl?: string;
+}
+
+export interface FavSong {
+  title: string;
+  artist: string;
+  artworkUrl?: string;
+  previewUrl?: string;
+}
+
+export interface FavArtist {
+  name: string;
+  imageUrl?: string;
+}
+
+export interface FavAlbum {
+  title: string;
+  artist: string;
+  artworkUrl?: string;
+}
+
+export interface SocialLinks {
+  spotify?: string;
+  statsfm?: string;
+  lastfm?: string;
 }
 
 export interface MemberSummary {
   id: string;
+  discordId: string;
   username: string;
   displayName: string;
   avatarUrl: string;
   bannerColor: string;
+  bannerUrl: string | null;
+  accentColor: string;
+  vibeTag: string | null;
   roleLabel: string;
   favoritePlatform: string;
   bio: string;
+  favSong: FavSong | null;
+  favArtist: FavArtist | null;
+  favAlbum: FavAlbum | null;
+  socialLinks: SocialLinks | null;
   joinedAt: string;
 }
 
@@ -91,10 +124,36 @@ export interface LeaderboardEntry {
   member: MemberSummary;
   totalMinutes: number;
   totalStreams: number;
+  uniqueArtistsCount: number;
   recapCount: number;
   topArtist: string;
   topGenre: string;
   favoritePlatform: string;
+}
+
+export interface ListenerAvatar {
+  id: string;
+  discordId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+}
+
+export interface ServerArtistRank {
+  name: string;
+  score: number;
+  mentions: number;
+  trackPlays: number;
+  listeners: ListenerAvatar[];
+}
+
+export interface ServerTrackRank {
+  title: string;
+  artist: string;
+  score: number;
+  mentions: number;
+  artworkUrl?: string;
+  listeners: ListenerAvatar[];
 }
 
 export interface ServerInsightsDTO {
@@ -104,10 +163,10 @@ export interface ServerInsightsDTO {
   totalStreams: number;
   recapCount: number;
   activeMembers: number;
-  topArtist: { name: string; score: number; mentions: number } | null;
-  topTrack: { title: string; artist: string; score: number; mentions: number } | null;
-  topArtistsChart: { name: string; score: number; mentions: number }[];
-  topTracksChart: { title: string; artist: string; score: number; mentions: number }[];
+  topArtist: ServerArtistRank | null;
+  topTrack: ServerTrackRank | null;
+  topArtistsChart: ServerArtistRank[];
+  topTracksChart: ServerTrackRank[];
   dominantGenres: { name: string; count: number; percentage: number }[];
   platformSplit: { tunesimo: number; statsfm: number };
   leaderboard: LeaderboardEntry[];

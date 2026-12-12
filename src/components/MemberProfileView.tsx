@@ -1,0 +1,756 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  Disc3,
+  ExternalLink,
+  Flame,
+  Headphones,
+  Music2,
+  Pause,
+  Pencil,
+  Play,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/components/AuthContext";
+import { BadgePill } from "@/components/BadgePill";
+import { EditProfileModal } from "@/components/EditProfileModal";
+import { MusicTwinWidget } from "@/components/MusicTwinWidget";
+import { RecapCard } from "@/components/RecapCard";
+import { RecapDetailModal } from "@/components/RecapDetailModal";
+import { EditRecapModal } from "@/components/UploadModal";
+import { resolveBannerStyle } from "@/lib/profilePresets";
+import type {
+  MemberProfileDTO,
+  MemberSummary,
+  MusicTwinResult,
+  RecapDTO,
+} from "@/lib/types";
+
+export function MemberProfileView({
+  idOrDiscordId,
+}: {
+  idOrDiscordId: string;
+}) {
+  const { member: currentUser, openAuthModal, refreshSession } = useAuth();
+  const [profile, setProfile] = useState<MemberProfileDTO | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedRecap, setSelectedRecap] = useState<RecapDTO | null>(null);
+  const [editingRecap, setEditingRecap] = useState<RecapDTO | null>(null);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+
+  // Taste Match % comparison state
+  const [allMembers, setAllMembers] = useState<MemberSummary[]>([]);
+  const [compareWithId, setCompareWithId] = useState<string>("");
+  const [twinResult, setTwinResult] = useState<MusicTwinResult | null>(null);
+  const [twinLoading, setTwinLoading] = useState(false);
+
+  // 30-second Profile Anthem preview player
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [audioProgress, setAudioProgress] = useState(0);
+
+  const fetchProfile = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(
+        `/api/members/${encodeURIComponent(idOrDiscordId)}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setProfile(data.profile ?? null);
+      } else {
+        setProfile(null);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [idOrDiscordId]);
+
+  useEffect(() => {
+    fetchProfile();
+  }, [fetchProfile]);
+
+  // Stop audio preview on unmount or song change
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    };
+  }, [profile?.favSong?.previewUrl]);
+
+  useEffect(() => {
+    setIsPlaying(false);
+    setAudioProgress(0);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+  }, [profile?.favSong?.previewUrl]);
+
+  // Load members & Taste Match %
+  useEffect(() => {
+    if (!profile) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/members", { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        const list = (data.members ?? []) as MemberSummary[];
+        setAllMembers(list);
+
+        const defaultOther =
+          (currentUser && currentUser.id !== profile.id ? currentUser.id : null) ||
+          list.find((m) => m.id !== profile.id)?.id ||
+          profile.id;
+        setCompareWithId(defaultOther);
+      } catch {
+        // Ignore taste match helper errors
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, currentUser]);
+
+  useEffect(() => {
+    if (!profile || !compareWithId) return;
+    let cancelled = false;
+    (async () => {
+      setTwinLoading(true);
+      try {
+        const res = await fetch(
+          `/api/insights?twinA=${encodeURIComponent(compareWithId)}&twinB=${encodeURIComponent(profile.id)}`,
+          { cache: "no-store" }
+        );
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          setTwinResult(data.twin ?? null);
+        }
+      } finally {
+        if (!cancelled) setTwinLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, compareWithId]);
+
+  const toggleAnthemPlay = () => {
+    const previewUrl = profile?.favSong?.previewUrl;
+    if (!previewUrl) return;
+
+    if (!audioRef.current) {
+      const audio = new Audio(previewUrl);
+      audio.volume = 0.7;
+      audio.addEventListener("timeupdate", () => {
+        if (audio.duration) {
+          setAudioProgress(Math.round((audio.currentTime / audio.duration) * 100));
+        }
+      });
+      audio.addEventListener("ended", () => {
+        setIsPlaying(false);
+        setAudioProgress(0);
+      });
+      audioRef.current = audio;
+    }
+
+    if (isPlaying) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    } else {
+      audioRef.current
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => setIsPlaying(false));
+    }
+  };
+
+  const handleToggleReaction = async (recapId: string, emoji: string) => {
+    const res = await fetch(`/api/recaps/${recapId}/react`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ emoji }),
+    });
+    if (res.status === 401) {
+      openAuthModal("Log in with Discord to react to recaps.");
+      return;
+    }
+    if (!res.ok) return;
+    const data = await res.json();
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            recaps: prev.recaps.map((r) =>
+              r.id === recapId ? { ...r, reactions: data.reactions } : r
+            ),
+          }
+        : prev
+    );
+    setSelectedRecap((prev) =>
+      prev && prev.id === recapId ? { ...prev, reactions: data.reactions } : prev
+    );
+  };
+
+  const handleAddComment = async (recapId: string, content: string) => {
+    const res = await fetch(`/api/recaps/${recapId}/comment`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    });
+    if (res.status === 401) {
+      openAuthModal("Log in with Discord to post comments.");
+      return;
+    }
+    if (!res.ok) return;
+    const data = await res.json();
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            recaps: prev.recaps.map((r) =>
+              r.id === recapId
+                ? { ...r, comments: [...r.comments, data.comment] }
+                : r
+            ),
+          }
+        : prev
+    );
+    setSelectedRecap((prev) =>
+      prev && prev.id === recapId
+        ? { ...prev, comments: [...prev.comments, data.comment] }
+        : prev
+    );
+  };
+
+  const handleEditComment = async (
+    recapId: string,
+    commentId: string,
+    content: string
+  ) => {
+    const res = await fetch(`/api/recaps/${recapId}/comment/${commentId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            recaps: prev.recaps.map((r) =>
+              r.id === recapId
+                ? {
+                    ...r,
+                    comments: r.comments.map((c) =>
+                      c.id === commentId ? data.comment : c
+                    ),
+                  }
+                : r
+            ),
+          }
+        : prev
+    );
+    setSelectedRecap((prev) =>
+      prev && prev.id === recapId
+        ? {
+            ...prev,
+            comments: prev.comments.map((c) =>
+              c.id === commentId ? data.comment : c
+            ),
+          }
+        : prev
+    );
+  };
+
+  const handleDeleteComment = async (recapId: string, commentId: string) => {
+    const res = await fetch(`/api/recaps/${recapId}/comment/${commentId}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) return;
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            recaps: prev.recaps.map((r) =>
+              r.id === recapId
+                ? {
+                    ...r,
+                    comments: r.comments.filter((c) => c.id !== commentId),
+                  }
+                : r
+            ),
+          }
+        : prev
+    );
+    setSelectedRecap((prev) =>
+      prev && prev.id === recapId
+        ? {
+            ...prev,
+            comments: prev.comments.filter((c) => c.id !== commentId),
+          }
+        : prev
+    );
+  };
+
+  const handleDeleteRecap = async (recapId: string) => {
+    const res = await fetch(`/api/recaps/${recapId}`, { method: "DELETE" });
+    if (res.ok) {
+      fetchProfile();
+    }
+  };
+
+  const handleRecapUpdated = (updated: RecapDTO) => {
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            recaps: prev.recaps.map((r) => (r.id === updated.id ? updated : r)),
+          }
+        : prev
+    );
+    setSelectedRecap((prev) =>
+      prev && prev.id === updated.id ? updated : prev
+    );
+  };
+
+  const handleProfileSaved = async (updated: MemberSummary) => {
+    setProfile((prev) => (prev ? { ...prev, ...updated } : prev));
+    await refreshSession();
+  };
+
+  const isOwner = Boolean(currentUser && profile && currentUser.id === profile.id);
+  const accentColor = profile?.accentColor || "#1DB954";
+  const resolvedBanner = profile
+    ? resolveBannerStyle(profile.bannerUrl, profile.bannerColor)
+    : null;
+
+  const socialItems = [
+    profile?.socialLinks?.spotify
+      ? { label: "Spotify", url: profile.socialLinks.spotify, color: "#1DB954" }
+      : null,
+    profile?.socialLinks?.statsfm
+      ? { label: "stats.fm", url: profile.socialLinks.statsfm, color: "#22C55E" }
+      : null,
+    profile?.socialLinks?.lastfm
+      ? { label: "Last.fm", url: profile.socialLinks.lastfm, color: "#F43F5E" }
+      : null,
+  ].filter(Boolean) as { label: string; url: string; color: string }[];
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <Link
+          href="/members"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          All Server Members
+        </Link>
+
+        {loading ? (
+          <div className="h-72 animate-pulse rounded-3xl bg-white/[0.04]" />
+        ) : !profile ? (
+          <div className="glass-card rounded-2xl p-12 text-center">
+            <h1 className="text-xl font-bold text-white">Member not found</h1>
+          </div>
+        ) : (
+          <>
+            {/* Customized Banner + Profile Header Card */}
+            <section className="glass-card overflow-hidden rounded-3xl">
+              <div className="relative aspect-[16/5] min-h-[130px] max-h-[260px] w-full overflow-hidden">
+                {resolvedBanner?.isImage && resolvedBanner.imageUrl ? (
+                  <img
+                    src={resolvedBanner.imageUrl}
+                    alt={`${profile.displayName} banner`}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div
+                    className="h-full w-full"
+                    style={{ background: resolvedBanner?.backgroundStyle }}
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#18181b] via-transparent to-black/25" />
+
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setEditProfileOpen(true)}
+                    className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-black/65 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-md transition hover:border-white/40 hover:bg-black/85"
+                  >
+                    <Pencil className="h-3.5 w-3.5" style={{ color: accentColor }} />
+                    Edit Profile
+                  </button>
+                )}
+              </div>
+
+              <div className="px-6 pb-6">
+                <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
+                  <div className="flex items-end gap-4">
+                    <img
+                      src={profile.avatarUrl}
+                      alt={profile.displayName}
+                      className="relative z-10 h-24 w-24 rounded-full object-cover sm:h-28 sm:w-28"
+                      style={{
+                        boxShadow: `0 0 0 4px #18181b, 0 0 0 7px ${accentColor}`,
+                      }}
+                    />
+                    <div className="pb-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h1 className="font-headline text-2xl text-white sm:text-3xl">
+                          {profile.displayName}
+                        </h1>
+                        <span className="rounded-lg bg-blurple/20 px-2.5 py-0.5 text-xs font-bold text-blurple-bright">
+                          {profile.roleLabel}
+                        </span>
+                        {profile.vibeTag && (
+                          <span
+                            className="rounded-full border px-3 py-0.5 text-xs font-bold"
+                            style={{
+                              borderColor: `${accentColor}66`,
+                              backgroundColor: `${accentColor}22`,
+                              color: accentColor,
+                            }}
+                          >
+                            {profile.vibeTag}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-sm text-zinc-400">
+                        @{profile.username} • Joined{" "}
+                        {new Date(profile.joinedAt).toLocaleDateString("en-US", {
+                          month: "long",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {socialItems.map((item) => (
+                      <a
+                        key={item.label}
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-xs font-bold text-zinc-200 transition hover:border-white/30 hover:bg-white/10"
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        {item.label}
+                        <ExternalLink className="h-3 w-3 text-zinc-400" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+
+                {profile.bio && (
+                  <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-200">
+                    {profile.bio}
+                  </p>
+                )}
+
+                {/* Music Taste Badges */}
+                <div className="mt-5">
+                  <h2 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                    <Sparkles className="h-3.5 w-3.5" style={{ color: accentColor }} />
+                    Music Taste Badges ({profile.badges.length})
+                  </h2>
+                  {profile.badges.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {profile.badges.map((badge) => (
+                        <BadgePill key={badge.id} badge={badge} />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-zinc-500">
+                      Upload more recaps to unlock Music Taste Badges!
+                    </p>
+                  )}
+                </div>
+
+                {/* 3-Card Sound Identity Showcase */}
+                <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+                  {/* 1. Profile Anthem */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#121212]/90 p-4">
+                    <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-pink-300">
+                      <Music2 className="h-3.5 w-3.5" />
+                      Profile Anthem
+                    </span>
+                    {profile.favSong ? (
+                      <div className="mt-3 space-y-3">
+                        <div className="flex items-center gap-3">
+                          {profile.favSong.artworkUrl ? (
+                            <img
+                              src={profile.favSong.artworkUrl}
+                              alt={profile.favSong.title}
+                              className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-white/15"
+                            />
+                          ) : (
+                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-pink-500/20">
+                              <Music2 className="h-6 w-6 text-pink-300" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-extrabold text-white">
+                              {profile.favSong.title}
+                            </p>
+                            <p className="truncate text-xs text-zinc-400">
+                              {profile.favSong.artist}
+                            </p>
+                          </div>
+                          {profile.favSong.previewUrl && (
+                            <button
+                              type="button"
+                              onClick={toggleAnthemPlay}
+                              aria-label={isPlaying ? "Pause anthem preview" : "Play anthem preview"}
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-black transition hover:scale-105"
+                              style={{ backgroundColor: accentColor }}
+                            >
+                              {isPlaying ? (
+                                <Pause className="h-4 w-4 fill-current" />
+                              ) : (
+                                <Play className="ml-0.5 h-4 w-4 fill-current" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                        {profile.favSong.previewUrl && (
+                          <div className="space-y-1">
+                            <div className="h-1 overflow-hidden rounded-full bg-white/10">
+                              <div
+                                className="h-full rounded-full transition-all"
+                                style={{
+                                  width: `${audioProgress}%`,
+                                  backgroundColor: accentColor,
+                                }}
+                              />
+                            </div>
+                            <p className="font-telemetry text-[10px] text-zinc-500">
+                              {isPlaying ? "PLAYING 30S PREVIEW" : "30S PREVIEW READY"}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-xs text-zinc-500">
+                        {isOwner
+                          ? "Pick a Profile Anthem in Edit Profile."
+                          : "No profile anthem pinned yet."}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 2. Favorite Artist */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#121212]/90 p-4">
+                    <span
+                      className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider"
+                      style={{ color: accentColor }}
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      Favorite Artist
+                    </span>
+                    {profile.favArtist ? (
+                      <div className="mt-3 flex items-center gap-3">
+                        {profile.favArtist.imageUrl ? (
+                          <img
+                            src={profile.favArtist.imageUrl}
+                            alt={profile.favArtist.name}
+                            className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white/15"
+                          />
+                        ) : (
+                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-spotify/20">
+                            <UserCheck className="h-6 w-6 text-spotify" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-base font-extrabold text-white">
+                            {profile.favArtist.name}
+                          </p>
+                          <p className="text-xs text-zinc-400">Artist Spotlight</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-xs text-zinc-500">
+                        {isOwner
+                          ? "Choose a Favorite Artist in Edit Profile."
+                          : "No favorite artist set yet."}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 3. Favorite Album */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#121212]/90 p-4">
+                    <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blurple-bright">
+                      <Disc3 className="h-3.5 w-3.5" />
+                      Favorite Album
+                    </span>
+                    {profile.favAlbum ? (
+                      <div className="mt-3 flex items-center gap-3">
+                        {profile.favAlbum.artworkUrl ? (
+                          <img
+                            src={profile.favAlbum.artworkUrl}
+                            alt={profile.favAlbum.title}
+                            className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-white/15"
+                          />
+                        ) : (
+                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-blurple/20">
+                            <Disc3 className="h-6 w-6 text-blurple-bright" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-extrabold text-white">
+                            {profile.favAlbum.title}
+                          </p>
+                          <p className="truncate text-xs text-zinc-400">
+                            {profile.favAlbum.artist}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-xs text-zinc-500">
+                        {isOwner
+                          ? "Select a Favorite Album in Edit Profile."
+                          : "No favorite album pinned yet."}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Stats Grid */}
+                <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-2xl border border-white/[0.06] bg-[#121212]/80 p-3.5">
+                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-zinc-400">
+                      <Clock className="h-3.5 w-3.5 text-spotify" />
+                      Archived Mins
+                    </span>
+                    <p className="font-telemetry mt-1 text-xl font-black text-white">
+                      {profile.stats.totalMinutes.toLocaleString()} MIN
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/[0.06] bg-[#121212]/80 p-3.5">
+                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-zinc-400">
+                      <Headphones className="h-3.5 w-3.5 text-blurple-bright" />
+                      Total Streams
+                    </span>
+                    <p className="font-telemetry mt-1 text-xl font-black text-white">
+                      {profile.stats.totalStreams.toLocaleString()}x
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/[0.06] bg-[#121212]/80 p-3.5">
+                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-zinc-400">
+                      <Disc3 className="h-3.5 w-3.5 text-pink-400" />
+                      Recaps
+                    </span>
+                    <p className="mt-1 text-xl font-black text-white">
+                      {profile.stats.totalRecaps}
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      {profile.stats.weeklyCount}W / {profile.stats.monthlyCount}M
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/[0.06] bg-[#121212]/80 p-3.5">
+                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-zinc-400">
+                      <Flame className="h-3.5 w-3.5 text-amber-400" />
+                      Reactions
+                    </span>
+                    <p className="mt-1 text-xl font-black text-white">
+                      {profile.stats.reactionsReceived}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Taste Match % Comparison */}
+            {allMembers.length > 0 && (
+              <MusicTwinWidget
+                members={allMembers}
+                selectedA={compareWithId || profile.id}
+                selectedB={profile.id}
+                twin={twinResult}
+                onChangeA={(nextA) => setCompareWithId(nextA)}
+                onChangeB={(nextB) => setCompareWithId(nextB)}
+                loading={twinLoading}
+              />
+            )}
+
+            {/* Member Recap History */}
+            <section className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-lg font-extrabold text-white">
+                  <Calendar className="h-5 w-5 text-spotify" />
+                  Weekly &amp; Monthly Recaps ({profile.recaps.length})
+                </h2>
+              </div>
+
+              {profile.recaps.length === 0 ? (
+                <div className="glass-card rounded-2xl p-10 text-center text-sm text-zinc-400">
+                  No recaps uploaded yet.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                  {profile.recaps.map((recap) => (
+                    <RecapCard
+                      key={recap.id}
+                      recap={recap}
+                      onToggleReaction={handleToggleReaction}
+                      onAddComment={handleAddComment}
+                      onEditComment={handleEditComment}
+                      onDeleteComment={handleDeleteComment}
+                      onEditRecap={(r) => setEditingRecap(r)}
+                      onDeleteRecap={handleDeleteRecap}
+                      onOpenDetail={(r) => setSelectedRecap(r)}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+
+      {profile && (
+        <EditProfileModal
+          open={editProfileOpen}
+          member={profile}
+          onClose={() => setEditProfileOpen(false)}
+          onSaved={handleProfileSaved}
+        />
+      )}
+
+      <EditRecapModal
+        recap={editingRecap}
+        onClose={() => setEditingRecap(null)}
+        onSaved={handleRecapUpdated}
+      />
+
+      <RecapDetailModal
+        recap={selectedRecap}
+        onClose={() => setSelectedRecap(null)}
+        onToggleReaction={handleToggleReaction}
+        onAddComment={handleAddComment}
+        onEditComment={handleEditComment}
+        onDeleteComment={handleDeleteComment}
+        onEditRecap={(r) => setEditingRecap(r)}
+        onDelete={handleDeleteRecap}
+      />
+    </AppShell>
+  );
+}

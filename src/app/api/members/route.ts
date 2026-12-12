@@ -1,22 +1,14 @@
 import { NextResponse } from "next/server";
 import { computeMemberBadges } from "@/lib/badges";
 import { safeParseJson } from "@/lib/insights";
-import { toMemberSummary } from "@/lib/mappers";
+import { PUBLIC_MEMBER_SELECT, toMemberSummary } from "@/lib/mappers";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   const members = await prisma.member.findMany({
     orderBy: { joinedAt: "asc" },
     select: {
-      id: true,
-      username: true,
-      displayName: true,
-      avatarUrl: true,
-      bannerColor: true,
-      roleLabel: true,
-      favoritePlatform: true,
-      bio: true,
-      joinedAt: true,
+      ...PUBLIC_MEMBER_SELECT,
       recaps: {
         include: {
           reactions: { select: { id: true } },

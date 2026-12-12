@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionMember } from "@/lib/auth";
 import { sendRecapDiscordWebhook } from "@/lib/discordWebhook";
-import { toRecapDTO } from "@/lib/mappers";
+import { PUBLIC_MEMBER_SELECT, toRecapDTO } from "@/lib/mappers";
 import { prisma } from "@/lib/prisma";
 import {
   checkWeekUnlockStatus,
@@ -13,17 +13,7 @@ import {
 
 const RECAP_INCLUDE = {
   member: {
-    select: {
-      id: true,
-      username: true,
-      displayName: true,
-      avatarUrl: true,
-      bannerColor: true,
-      roleLabel: true,
-      favoritePlatform: true,
-      bio: true,
-      joinedAt: true,
-    },
+    select: PUBLIC_MEMBER_SELECT,
   },
   reactions: { select: { emoji: true, memberId: true } },
   comments: {

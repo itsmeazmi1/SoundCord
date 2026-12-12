@@ -2,8 +2,30 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionMember } from "@/lib/auth";
 import { computeMemberBadges } from "@/lib/badges";
 import { safeParseJson } from "@/lib/insights";
-import { toMemberSummary, toRecapDTO } from "@/lib/mappers";
+import { PUBLIC_MEMBER_SELECT, toMemberSummary, toRecapDTO } from "@/lib/mappers";
 import { prisma } from "@/lib/prisma";
+import type { FavAlbum, FavArtist, FavSong, SocialLinks } from "@/lib/types";
+
+function cleanUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed.slice(0, 500);
+  return undefined;
+}
+
+function cleanBannerUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("preset:") && /^preset:[a-z0-9-]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("/api/uploads/")) {
+    return trimmed.slice(0, 500);
+  }
+  return null;
+}
 
 export async function GET(
   _req: NextRequest,
@@ -12,33 +34,17 @@ export async function GET(
   const { id } = await context.params;
   const sessionMember = await getSessionMember();
 
-  const member = await prisma.member.findUnique({
-    where: { id },
+  const member = await prisma.member.findFirst({
+    where: {
+      OR: [{ id }, { discordId: id }],
+    },
     select: {
-      id: true,
-      username: true,
-      displayName: true,
-      avatarUrl: true,
-      bannerColor: true,
-      roleLabel: true,
-      favoritePlatform: true,
-      bio: true,
-      joinedAt: true,
+      ...PUBLIC_MEMBER_SELECT,
       recaps: {
         orderBy: { createdAt: "desc" },
         include: {
           member: {
-            select: {
-              id: true,
-              username: true,
-              displayName: true,
-              avatarUrl: true,
-              bannerColor: true,
-              roleLabel: true,
-              favoritePlatform: true,
-              bio: true,
-              joinedAt: true,
-            },
+            select: PUBLIC_MEMBER_SELECT,
           },
           reactions: { select: { emoji: true, memberId: true } },
           comments: {
@@ -130,4 +136,125 @@ export async function GET(
       recaps: member.recaps.map((r) => toRecapDTO(r, sessionMember?.id)),
     },
   });
+}
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const sessionMember = await getSessionMember();
+  if (!sessionMember) {
+    return NextResponse.json(
+      { error: "Authentication required." },
+      { status: 401 }
+    );
+  }
+
+  const { id } = await context.params;
+  const targetMember = await prisma.member.findFirst({
+    where: {
+      OR: [{ id }, { discordId: id }],
+    },
+    select: { id: true },
+  });
+
+  if (!targetMember) {
+    return NextResponse.json({ error: "Member not found" }, { status: 404 });
+  }
+
+  if (targetMember.id !== sessionMember.id) {
+    return NextResponse.json(
+      { error: "You can only edit your own profile." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = (await req.json()) as {
+      bannerUrl?: string | null;
+      accentColor?: string;
+      bio?: string;
+      vibeTag?: string | null;
+      favSong?: FavSong | null;
+      favArtist?: FavArtist | null;
+      favAlbum?: FavAlbum | null;
+      socialLinks?: SocialLinks | null;
+    };
+
+    const accentColor =
+      typeof body.accentColor === "string" &&
+      /^#[0-9a-f]{6}$/i.test(body.accentColor.trim())
+        ? body.accentColor.trim()
+        : "#1DB954";
+
+    const bio =
+      typeof body.bio === "string" ? body.bio.trim().slice(0, 160) : "";
+
+    const vibeTag =
+      typeof body.vibeTag === "string" && body.vibeTag.trim()
+        ? body.vibeTag.trim().slice(0, 32)
+        : null;
+
+    const favSong: FavSong | null =
+      body.favSong && body.favSong.title?.trim() && body.favSong.artist?.trim()
+        ? {
+            title: body.favSong.title.trim().slice(0, 140),
+            artist: body.favSong.artist.trim().slice(0, 140),
+            artworkUrl: cleanUrl(body.favSong.artworkUrl),
+            previewUrl: cleanUrl(body.favSong.previewUrl),
+          }
+        : null;
+
+    const favArtist: FavArtist | null =
+      body.favArtist && body.favArtist.name?.trim()
+        ? {
+            name: body.favArtist.name.trim().slice(0, 120),
+            imageUrl: cleanUrl(body.favArtist.imageUrl),
+          }
+        : null;
+
+    const favAlbum: FavAlbum | null =
+      body.favAlbum && body.favAlbum.title?.trim() && body.favAlbum.artist?.trim()
+        ? {
+            title: body.favAlbum.title.trim().slice(0, 140),
+            artist: body.favAlbum.artist.trim().slice(0, 140),
+            artworkUrl: cleanUrl(body.favAlbum.artworkUrl),
+          }
+        : null;
+
+    const socialLinks: SocialLinks | null = body.socialLinks
+      ? {
+          spotify: cleanUrl(body.socialLinks.spotify),
+          statsfm: cleanUrl(body.socialLinks.statsfm),
+          lastfm: cleanUrl(body.socialLinks.lastfm),
+        }
+      : null;
+
+    const hasAnySocial = Boolean(
+      socialLinks?.spotify || socialLinks?.statsfm || socialLinks?.lastfm
+    );
+
+    const updated = await prisma.member.update({
+      where: { id: targetMember.id },
+      data: {
+        bannerUrl: cleanBannerUrl(body.bannerUrl),
+        accentColor,
+        bio,
+        vibeTag,
+        favSongJson: favSong ? JSON.stringify(favSong) : null,
+        favArtistJson: favArtist ? JSON.stringify(favArtist) : null,
+        favAlbumJson: favAlbum ? JSON.stringify(favAlbum) : null,
+        socialLinksJson: hasAnySocial ? JSON.stringify(socialLinks) : null,
+      },
+      select: PUBLIC_MEMBER_SELECT,
+    });
+
+    return NextResponse.json({ member: toMemberSummary(updated) });
+  } catch (err) {
+    console.error("[Profile PATCH] Error:", err);
+    return NextResponse.json(
+      { error: "Could not save profile changes." },
+      { status: 400 }
+    );
+  }
 }

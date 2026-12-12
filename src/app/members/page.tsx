@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Calendar, Clock, Disc3, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BadgePill } from "@/components/BadgePill";
+import { resolveBannerStyle } from "@/lib/profilePresets";
 import type { MemberSummary, TasteBadge } from "@/lib/types";
 
 interface MemberDirectoryItem extends MemberSummary {
@@ -52,35 +53,62 @@ export default function MembersDirectoryPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {members.map((m) => (
+            {members.map((m) => {
+              const banner = resolveBannerStyle(m.bannerUrl, m.bannerColor);
+              const accent = m.accentColor || "#1DB954";
+              return (
               <Link
                 key={m.id}
-                href={`/members/${m.id}`}
+                href={`/profile/${m.discordId || m.id}`}
                 className="glass-card-hover group flex flex-col justify-between overflow-hidden rounded-2xl"
               >
                 <div>
-                  <div
-                    className="h-16 w-full opacity-80"
-                    style={{
-                      background: `linear-gradient(135deg, ${m.bannerColor}66, #18181b)`,
-                    }}
-                  />
+                  <div className="relative h-20 w-full overflow-hidden">
+                    {banner.isImage && banner.imageUrl ? (
+                      <img
+                        src={banner.imageUrl}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        className="h-full w-full opacity-90"
+                        style={{ background: banner.backgroundStyle }}
+                      />
+                    )}
+                  </div>
                   <div className="px-5 pb-5">
                     <div className="-mt-8 mb-3 flex items-end justify-between">
                       <img
                         src={m.avatarUrl}
                         alt={m.displayName}
-                        className="h-16 w-16 rounded-full object-cover ring-4 ring-[#18181b]"
+                        className="relative z-10 h-16 w-16 rounded-full object-cover"
+                        style={{
+                          boxShadow: `0 0 0 4px #18181b, 0 0 0 6px ${accent}`,
+                        }}
                       />
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                          m.favoritePlatform === "tunesimo"
-                            ? "bg-pink-500/20 text-pink-300"
-                            : "bg-spotify/20 text-spotify-bright"
-                        }`}
-                      >
-                        {m.favoritePlatform}
-                      </span>
+                      {m.vibeTag ? (
+                        <span
+                          className="rounded-full border px-2.5 py-0.5 text-[10px] font-bold"
+                          style={{
+                            borderColor: `${accent}66`,
+                            backgroundColor: `${accent}20`,
+                            color: accent,
+                          }}
+                        >
+                          {m.vibeTag}
+                        </span>
+                      ) : (
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                            m.favoritePlatform === "tunesimo"
+                              ? "bg-pink-500/20 text-pink-300"
+                              : "bg-spotify/20 text-spotify-bright"
+                          }`}
+                        >
+                          {m.favoritePlatform}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -125,7 +153,8 @@ export default function MembersDirectoryPage() {
                   </span>
                 </div>
               </Link>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

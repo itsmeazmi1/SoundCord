@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { PUBLIC_MEMBER_SELECT } from "./mappers";
 import { prisma } from "./prisma";
 
 export const SESSION_COOKIE_NAME = "recappium_session";
@@ -102,16 +103,6 @@ export async function getSessionMember() {
 
   return prisma.member.findUnique({
     where: { id: memberId },
-    select: {
-      id: true,
-      username: true,
-      displayName: true,
-      avatarUrl: true,
-      bannerColor: true,
-      roleLabel: true,
-      favoritePlatform: true,
-      bio: true,
-      joinedAt: true,
-    },
+    select: PUBLIC_MEMBER_SELECT,
   });
 }

@@ -240,7 +240,7 @@ export function AppShell({
                           </p>
                         </div>
                         <Link
-                          href={`/members/${member.id}`}
+                          href={`/profile/${member.discordId || member.id}`}
                           role="menuitem"
                           onClick={() => setMenuOpen(false)}
                           className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-zinc-200 transition hover:bg-white/[0.07]"

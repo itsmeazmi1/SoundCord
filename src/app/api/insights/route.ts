@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { computeMusicTwin, computeServerInsights } from "@/lib/insights";
-import { toMemberSummary } from "@/lib/mappers";
+import { PUBLIC_MEMBER_SELECT, toMemberSummary } from "@/lib/mappers";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(req: NextRequest) {
@@ -19,34 +19,14 @@ export async function GET(req: NextRequest) {
     prisma.recap.findMany({
       include: {
         member: {
-          select: {
-            id: true,
-            username: true,
-            displayName: true,
-            avatarUrl: true,
-            bannerColor: true,
-            roleLabel: true,
-            favoritePlatform: true,
-            bio: true,
-            joinedAt: true,
-          },
+          select: PUBLIC_MEMBER_SELECT,
         },
       },
       orderBy: { createdAt: "desc" },
     }),
     prisma.member.findMany({
       orderBy: { joinedAt: "asc" },
-      select: {
-        id: true,
-        username: true,
-        displayName: true,
-        avatarUrl: true,
-        bannerColor: true,
-        roleLabel: true,
-        favoritePlatform: true,
-        bio: true,
-        joinedAt: true,
-      },
+      select: PUBLIC_MEMBER_SELECT,
     }),
   ]);
 

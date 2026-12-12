@@ -1,0 +1,769 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  Check,
+  Disc3,
+  ImagePlus,
+  Link2,
+  Loader2,
+  Music2,
+  Palette,
+  Search,
+  Sparkles,
+  UserCheck,
+  X,
+} from "lucide-react";
+import {
+  ACCENT_SWATCHES,
+  BANNER_PRESETS,
+  resolveBannerStyle,
+} from "@/lib/profilePresets";
+import type {
+  FavAlbum,
+  FavArtist,
+  FavSong,
+  MemberSummary,
+  SocialLinks,
+} from "@/lib/types";
+
+interface SongCandidate {
+  title: string;
+  artist: string;
+  album?: string;
+  artworkUrl?: string;
+  previewUrl?: string;
+}
+
+interface ArtistCandidate {
+  name: string;
+  genre?: string;
+  imageUrl?: string;
+}
+
+interface AlbumCandidate {
+  title: string;
+  artist: string;
+  artworkUrl?: string;
+}
+
+export function EditProfileModal({
+  open,
+  member,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  member: MemberSummary;
+  onClose: () => void;
+  onSaved: (updated: MemberSummary) => void;
+}) {
+  const [bannerUrl, setBannerUrl] = useState<string | null>(member.bannerUrl);
+  const [accentColor, setAccentColor] = useState<string>(
+    member.accentColor || "#1DB954"
+  );
+  const [bio, setBio] = useState<string>(member.bio || "");
+  const [vibeTag, setVibeTag] = useState<string>(member.vibeTag || "");
+  const [favSong, setFavSong] = useState<FavSong | null>(member.favSong);
+  const [favArtist, setFavArtist] = useState<FavArtist | null>(member.favArtist);
+  const [favAlbum, setFavAlbum] = useState<FavAlbum | null>(member.favAlbum);
+  const [spotifyUrl, setSpotifyUrl] = useState<string>(
+    member.socialLinks?.spotify || ""
+  );
+  const [statsfmUrl, setStatsfmUrl] = useState<string>(
+    member.socialLinks?.statsfm || ""
+  );
+  const [lastfmUrl, setLastfmUrl] = useState<string>(
+    member.socialLinks?.lastfm || ""
+  );
+
+  const [songQuery, setSongQuery] = useState("");
+  const [songResults, setSongResults] = useState<SongCandidate[]>([]);
+  const [searchingSong, setSearchingSong] = useState(false);
+
+  const [artistQuery, setArtistQuery] = useState("");
+  const [artistResults, setArtistResults] = useState<ArtistCandidate[]>([]);
+  const [searchingArtist, setSearchingArtist] = useState(false);
+
+  const [albumQuery, setAlbumQuery] = useState("");
+  const [albumResults, setAlbumResults] = useState<AlbumCandidate[]>([]);
+  const [searchingAlbum, setSearchingAlbum] = useState(false);
+
+  const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setBannerUrl(member.bannerUrl);
+    setAccentColor(member.accentColor || "#1DB954");
+    setBio(member.bio || "");
+    setVibeTag(member.vibeTag || "");
+    setFavSong(member.favSong);
+    setFavArtist(member.favArtist);
+    setFavAlbum(member.favAlbum);
+    setSpotifyUrl(member.socialLinks?.spotify || "");
+    setStatsfmUrl(member.socialLinks?.statsfm || "");
+    setLastfmUrl(member.socialLinks?.lastfm || "");
+    setSongQuery("");
+    setSongResults([]);
+    setArtistQuery("");
+    setArtistResults([]);
+    setAlbumQuery("");
+    setAlbumResults([]);
+    setError(null);
+  }, [open, member]);
+
+  useEffect(() => {
+    const q = songQuery.trim();
+    if (q.length < 2) {
+      setSongResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setSearchingSong(true);
+      try {
+        const res = await fetch(
+          `/api/catalog-search?entity=song&term=${encodeURIComponent(q)}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          setSongResults(data.results ?? []);
+        }
+      } finally {
+        setSearchingSong(false);
+      }
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [songQuery]);
+
+  useEffect(() => {
+    const q = artistQuery.trim();
+    if (q.length < 2) {
+      setArtistResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setSearchingArtist(true);
+      try {
+        const res = await fetch(
+          `/api/catalog-search?entity=musicArtist&term=${encodeURIComponent(q)}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          setArtistResults(data.results ?? []);
+        }
+      } finally {
+        setSearchingArtist(false);
+      }
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [artistQuery]);
+
+  useEffect(() => {
+    const q = albumQuery.trim();
+    if (q.length < 2) {
+      setAlbumResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setSearchingAlbum(true);
+      try {
+        const res = await fetch(
+          `/api/catalog-search?entity=album&term=${encodeURIComponent(q)}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          setAlbumResults(data.results ?? []);
+        }
+      } finally {
+        setSearchingAlbum(false);
+      }
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [albumQuery]);
+
+  if (!open) return null;
+
+  const handleBannerUpload = async (file: File) => {
+    setError(null);
+    if (file.size > 4 * 1024 * 1024) {
+      setError("Banner image must be under 4 MB.");
+      return;
+    }
+    setUploadingBanner(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "banner");
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Banner upload failed.");
+        return;
+      }
+      setBannerUrl(data.imageUrl);
+    } catch {
+      setError("Banner upload failed.");
+    } finally {
+      setUploadingBanner(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      const socialLinks: SocialLinks = {
+        spotify: spotifyUrl.trim() || undefined,
+        statsfm: statsfmUrl.trim() || undefined,
+        lastfm: lastfmUrl.trim() || undefined,
+      };
+      const res = await fetch(`/api/members/${member.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bannerUrl,
+          accentColor,
+          bio,
+          vibeTag: vibeTag.trim() || null,
+          favSong,
+          favArtist,
+          favAlbum,
+          socialLinks,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to save profile.");
+        return;
+      }
+      onSaved(data.member);
+      onClose();
+    } catch {
+      setError("Could not save profile changes.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const previewBanner = resolveBannerStyle(bannerUrl, member.bannerColor);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/10 bg-[#18181b] p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-5 flex items-center justify-between border-b border-white/[0.08] pb-4">
+          <div className="flex items-center gap-2.5">
+            <div
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-black"
+              style={{ backgroundColor: accentColor }}
+            >
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="font-headline text-lg uppercase text-white">
+                Customize Profile
+              </h2>
+              <p className="text-xs text-zinc-400">
+                Set your banner, theme color, profile anthem, and music spotlight.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-2 text-zinc-400 hover:bg-white/10 hover:text-white"
+            aria-label="Close profile editor"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Banner 16:5 Live Preview & Upload */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                Profile Banner (16:5 Preview)
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10">
+                {uploadingBanner ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ImagePlus className="h-3.5 w-3.5 text-spotify" />
+                )}
+                <span>{uploadingBanner ? "Uploading..." : "Upload Image (Max 4MB)"}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleBannerUpload(f);
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="relative aspect-[16/5] w-full overflow-hidden rounded-2xl border border-white/10">
+              {previewBanner.isImage && previewBanner.imageUrl ? (
+                <img
+                  src={previewBanner.imageUrl}
+                  alt="Banner preview"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div
+                  className="h-full w-full"
+                  style={{ background: previewBanner.backgroundStyle }}
+                />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+              <div className="absolute bottom-2.5 left-3 flex items-center gap-2.5">
+                <img
+                  src={member.avatarUrl}
+                  alt={member.displayName}
+                  className="h-10 w-10 rounded-full object-cover"
+                  style={{ boxShadow: `0 0 0 3px ${accentColor}` }}
+                />
+                <span className="text-xs font-bold text-white drop-shadow">
+                  {member.displayName}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {BANNER_PRESETS.map((preset) => {
+                const selected = bannerUrl === `preset:${preset.id}`;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setBannerUrl(`preset:${preset.id}`)}
+                    className={`group relative h-11 overflow-hidden rounded-xl border text-[10px] font-bold text-white transition ${
+                      selected
+                        ? "border-white ring-2 ring-spotify"
+                        : "border-white/10 hover:border-white/30"
+                    }`}
+                    style={{ background: preset.style }}
+                    title={preset.label}
+                  >
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1 py-0.5 text-[9px]">
+                      {preset.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Accent Color Swatch Picker */}
+          <div className="space-y-2">
+            <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-300">
+              <Palette className="h-3.5 w-3.5 text-spotify" />
+              Accent Color
+            </label>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {ACCENT_SWATCHES.map((swatch) => {
+                const active = accentColor.toLowerCase() === swatch.hex.toLowerCase();
+                return (
+                  <button
+                    key={swatch.hex}
+                    type="button"
+                    onClick={() => setAccentColor(swatch.hex)}
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition ${
+                      active ? "scale-110 border-white" : "border-transparent opacity-85 hover:opacity-100"
+                    }`}
+                    style={{ backgroundColor: swatch.hex }}
+                    title={swatch.name}
+                  >
+                    {active && <Check className="h-4 w-4 text-black" />}
+                  </button>
+                );
+              })}
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-[#121212] px-3 py-1.5 text-xs text-zinc-300">
+                <span>Custom</span>
+                <input
+                  type="color"
+                  value={accentColor}
+                  onChange={(e) => setAccentColor(e.target.value)}
+                  className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0"
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* Bio & Vibe Tag */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-300">
+                <span>Vibe Tag</span>
+                <span className="font-mono text-[10px] text-zinc-500">
+                  {vibeTag.length}/32
+                </span>
+              </label>
+              <input
+                type="text"
+                maxLength={32}
+                value={vibeTag}
+                onChange={(e) => setVibeTag(e.target.value)}
+                placeholder="e.g. 24/7 On Repeat"
+                className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-spotify focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-300">
+                <span>Bio</span>
+                <span className="font-mono text-[10px] text-zinc-500">
+                  {bio.length}/160
+                </span>
+              </label>
+              <input
+                type="text"
+                maxLength={160}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Late night synthwave & K-Pop rotation..."
+                className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-spotify focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Sound Identity Searches (Fav Song, Fav Artist, Fav Album) */}
+          <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121212]/70 p-4">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-300">
+              Sound Identity Showcase (iTunes Catalog Search)
+            </h3>
+
+            {/* 1. Profile Anthem */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-pink-300">
+                  <Music2 className="h-3.5 w-3.5" />
+                  Profile Anthem (30s Audio Preview)
+                </span>
+                {favSong && (
+                  <button
+                    type="button"
+                    onClick={() => setFavSong(null)}
+                    className="text-[11px] text-zinc-400 hover:text-rose-300"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {favSong && (
+                <div className="flex items-center gap-3 rounded-xl border border-pink-500/30 bg-pink-500/10 p-2.5">
+                  {favSong.artworkUrl && (
+                    <img
+                      src={favSong.artworkUrl}
+                      alt={favSong.title}
+                      className="h-10 w-10 rounded-lg object-cover"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-white">
+                      {favSong.title}
+                    </p>
+                    <p className="truncate text-[11px] text-zinc-300">
+                      {favSong.artist}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-500" />
+                <input
+                  type="text"
+                  value={songQuery}
+                  onChange={(e) => setSongQuery(e.target.value)}
+                  placeholder="Search a favorite song for your profile anthem..."
+                  className="w-full rounded-xl border border-white/10 bg-[#18181b] py-2 pl-9 pr-3 text-xs text-white placeholder:text-zinc-500 focus:border-pink-400 focus:outline-none"
+                />
+                {searchingSong && (
+                  <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin text-zinc-400" />
+                )}
+              </div>
+
+              {songResults.length > 0 && (
+                <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-white/10 bg-[#18181b] p-1.5">
+                  {songResults.map((s, idx) => (
+                    <button
+                      key={`${s.title}-${s.artist}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        setFavSong({
+                          title: s.title,
+                          artist: s.artist,
+                          artworkUrl: s.artworkUrl,
+                          previewUrl: s.previewUrl,
+                        });
+                        setSongQuery("");
+                        setSongResults([]);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/[0.07]"
+                    >
+                      {s.artworkUrl && (
+                        <img
+                          src={s.artworkUrl}
+                          alt={s.title}
+                          className="h-9 w-9 rounded object-cover"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-bold text-white">
+                          {s.title}
+                        </p>
+                        <p className="truncate text-[11px] text-zinc-400">
+                          {s.artist}
+                        </p>
+                      </div>
+                      {s.previewUrl && (
+                        <span className="rounded bg-spotify/20 px-1.5 py-0.5 text-[10px] font-bold text-spotify-bright">
+                          30s Clip
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 2. Favorite Artist & 3. Favorite Album */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-spotify-bright">
+                    <UserCheck className="h-3.5 w-3.5" />
+                    Favorite Artist
+                  </span>
+                  {favArtist && (
+                    <button
+                      type="button"
+                      onClick={() => setFavArtist(null)}
+                      className="text-[11px] text-zinc-400 hover:text-rose-300"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                {favArtist && (
+                  <div className="flex items-center gap-2.5 rounded-xl border border-spotify/30 bg-spotify/10 p-2">
+                    {favArtist.imageUrl && (
+                      <img
+                        src={favArtist.imageUrl}
+                        alt={favArtist.name}
+                        className="h-8 w-8 rounded-full object-cover"
+                      />
+                    )}
+                    <span className="truncate text-xs font-bold text-white">
+                      {favArtist.name}
+                    </span>
+                  </div>
+                )}
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-500" />
+                  <input
+                    type="text"
+                    value={artistQuery}
+                    onChange={(e) => setArtistQuery(e.target.value)}
+                    placeholder="Search artist..."
+                    className="w-full rounded-xl border border-white/10 bg-[#18181b] py-2 pl-8 pr-3 text-xs text-white placeholder:text-zinc-500 focus:border-spotify focus:outline-none"
+                  />
+                  {searchingArtist && (
+                    <Loader2 className="absolute right-2.5 top-2.5 h-3.5 w-3.5 animate-spin text-zinc-400" />
+                  )}
+                </div>
+                {artistResults.length > 0 && (
+                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-white/10 bg-[#18181b] p-1.5">
+                    {artistResults.map((a, idx) => (
+                      <button
+                        key={`${a.name}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setFavArtist({ name: a.name, imageUrl: a.imageUrl });
+                          setArtistQuery("");
+                          setArtistResults([]);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg p-1.5 text-left hover:bg-white/[0.07]"
+                      >
+                        {a.imageUrl && (
+                          <img
+                            src={a.imageUrl}
+                            alt={a.name}
+                            className="h-7 w-7 rounded-full object-cover"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-white">
+                            {a.name}
+                          </p>
+                          {a.genre && (
+                            <p className="truncate text-[10px] text-zinc-400">
+                              {a.genre}
+                            </p>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-blurple-bright">
+                    <Disc3 className="h-3.5 w-3.5" />
+                    Favorite Album
+                  </span>
+                  {favAlbum && (
+                    <button
+                      type="button"
+                      onClick={() => setFavAlbum(null)}
+                      className="text-[11px] text-zinc-400 hover:text-rose-300"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                {favAlbum && (
+                  <div className="flex items-center gap-2.5 rounded-xl border border-blurple/35 bg-blurple/10 p-2">
+                    {favAlbum.artworkUrl && (
+                      <img
+                        src={favAlbum.artworkUrl}
+                        alt={favAlbum.title}
+                        className="h-8 w-8 rounded object-cover"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-white">
+                        {favAlbum.title}
+                      </p>
+                      <p className="truncate text-[10px] text-zinc-300">
+                        {favAlbum.artist}
+                      </p>
+                    </div>
+                  </div>
+                )}
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-500" />
+                  <input
+                    type="text"
+                    value={albumQuery}
+                    onChange={(e) => setAlbumQuery(e.target.value)}
+                    placeholder="Search album..."
+                    className="w-full rounded-xl border border-white/10 bg-[#18181b] py-2 pl-8 pr-3 text-xs text-white placeholder:text-zinc-500 focus:border-blurple focus:outline-none"
+                  />
+                  {searchingAlbum && (
+                    <Loader2 className="absolute right-2.5 top-2.5 h-3.5 w-3.5 animate-spin text-zinc-400" />
+                  )}
+                </div>
+                {albumResults.length > 0 && (
+                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-white/10 bg-[#18181b] p-1.5">
+                    {albumResults.map((al, idx) => (
+                      <button
+                        key={`${al.title}-${al.artist}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setFavAlbum({
+                            title: al.title,
+                            artist: al.artist,
+                            artworkUrl: al.artworkUrl,
+                          });
+                          setAlbumQuery("");
+                          setAlbumResults([]);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg p-1.5 text-left hover:bg-white/[0.07]"
+                      >
+                        {al.artworkUrl && (
+                          <img
+                            src={al.artworkUrl}
+                            alt={al.title}
+                            className="h-7 w-7 rounded object-cover"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-white">
+                            {al.title}
+                          </p>
+                          <p className="truncate text-[10px] text-zinc-400">
+                            {al.artist}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Music Profile Links */}
+          <div className="space-y-2.5">
+            <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-300">
+              <Link2 className="h-3.5 w-3.5 text-blurple-bright" />
+              External Music Links (Optional)
+            </label>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <input
+                type="url"
+                value={spotifyUrl}
+                onChange={(e) => setSpotifyUrl(e.target.value)}
+                placeholder="https://open.spotify.com/user/..."
+                className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-spotify focus:outline-none"
+              />
+              <input
+                type="url"
+                value={statsfmUrl}
+                onChange={(e) => setStatsfmUrl(e.target.value)}
+                placeholder="https://stats.fm/..."
+                className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-spotify focus:outline-none"
+              />
+              <input
+                type="url"
+                value={lastfmUrl}
+                onChange={(e) => setLastfmUrl(e.target.value)}
+                placeholder="https://www.last.fm/user/..."
+                className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-spotify focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {error && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300">
+              {error}
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2.5 border-t border-white/[0.08] pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-white/10 px-4 py-2 text-xs font-bold text-zinc-300 hover:bg-white/[0.06]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving || uploadingBanner}
+              className="inline-flex items-center gap-2 rounded-xl bg-spotify px-5 py-2 text-xs font-extrabold text-black shadow-glowGreen transition hover:bg-spotify-bright disabled:opacity-60"
+            >
+              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>{saving ? "Saving..." : "Save Profile"}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

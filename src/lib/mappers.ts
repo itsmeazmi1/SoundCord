@@ -1,10 +1,13 @@
-import { safeParseJson } from "./insights";
 import type {
   CommentDTO,
+  FavAlbum,
+  FavArtist,
+  FavSong,
   MemberSummary,
   Platform,
   ReactionSummary,
   RecapDTO,
+  SocialLinks,
   Timeframe,
   TopArtistEntry,
   TopTrackEntry,
@@ -12,26 +15,73 @@ import type {
 
 const ALLOWED_EMOJIS = ["🔥", "🎧", "💀", "💯"] as const;
 
-export function toMemberSummary(m: {
+function parseJsonOrNull<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export const PUBLIC_MEMBER_SELECT = {
+  id: true,
+  discordId: true,
+  username: true,
+  displayName: true,
+  avatarUrl: true,
+  bannerColor: true,
+  bannerUrl: true,
+  accentColor: true,
+  vibeTag: true,
+  favSongJson: true,
+  favArtistJson: true,
+  favAlbumJson: true,
+  socialLinksJson: true,
+  roleLabel: true,
+  favoritePlatform: true,
+  bio: true,
+  joinedAt: true,
+} as const;
+
+export interface MemberRowForSummary {
   id: string;
+  discordId: string;
   username: string;
   displayName: string;
   avatarUrl: string;
   bannerColor: string;
+  bannerUrl: string | null;
+  accentColor: string;
+  vibeTag: string | null;
+  favSongJson: string | null;
+  favArtistJson: string | null;
+  favAlbumJson: string | null;
+  socialLinksJson: string | null;
   roleLabel: string;
   favoritePlatform: string;
   bio: string;
   joinedAt: Date;
-}): MemberSummary {
+}
+
+export function toMemberSummary(m: MemberRowForSummary): MemberSummary {
   return {
     id: m.id,
+    discordId: m.discordId,
     username: m.username,
     displayName: m.displayName,
     avatarUrl: m.avatarUrl,
     bannerColor: m.bannerColor,
+    bannerUrl: m.bannerUrl,
+    accentColor: m.accentColor || "#1DB954",
+    vibeTag: m.vibeTag,
     roleLabel: m.roleLabel,
     favoritePlatform: m.favoritePlatform,
     bio: m.bio,
+    favSong: parseJsonOrNull<FavSong | null>(m.favSongJson, null),
+    favArtist: parseJsonOrNull<FavArtist | null>(m.favArtistJson, null),
+    favAlbum: parseJsonOrNull<FavAlbum | null>(m.favAlbumJson, null),
+    socialLinks: parseJsonOrNull<SocialLinks | null>(m.socialLinksJson, null),
     joinedAt: m.joinedAt.toISOString(),
   };
 }
@@ -71,17 +121,7 @@ export function toRecapDTO(
     genresJson: string;
     caption: string | null;
     createdAt: Date;
-    member: {
-      id: string;
-      username: string;
-      displayName: string;
-      avatarUrl: string;
-      bannerColor: string;
-      roleLabel: string;
-      favoritePlatform: string;
-      bio: string;
-      joinedAt: Date;
-    };
+    member: MemberRowForSummary;
     reactions: { emoji: string; memberId: string }[];
     comments: {
       id: string;
@@ -129,9 +169,9 @@ export function toRecapDTO(
     topGenre: recap.topGenre,
     totalMinutes: recap.totalMinutes,
     totalStreams: recap.totalStreams,
-    topArtists: safeParseJson<TopArtistEntry[]>(recap.topArtistsJson, []),
-    topTracks: safeParseJson<TopTrackEntry[]>(recap.topTracksJson, []),
-    genres: safeParseJson<string[]>(recap.genresJson, []),
+    topArtists: parseJsonOrNull<TopArtistEntry[]>(recap.topArtistsJson, []),
+    topTracks: parseJsonOrNull<TopTrackEntry[]>(recap.topTracksJson, []),
+    genres: parseJsonOrNull<string[]>(recap.genresJson, []),
     caption: recap.caption,
     createdAt: recap.createdAt.toISOString(),
     reactions: buildReactionSummaries(recap.reactions, currentMemberId),

@@ -68,7 +68,7 @@ export function RecapCard({
       {/* Card Header: Member + Platform/Timeframe Pills + Owner Controls */}
       <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
         <Link
-          href={`/members/${recap.member.id}`}
+          href={`/profile/${recap.member.discordId || recap.member.id}`}
           className="flex min-w-0 items-center gap-2.5"
         >
           <img

@@ -1,8 +1,11 @@
 import type {
   LeaderboardEntry,
+  ListenerAvatar,
   MemberSummary,
   MusicTwinResult,
+  ServerArtistRank,
   ServerInsightsDTO,
+  ServerTrackRank,
   TopArtistEntry,
   TopTrackEntry,
 } from "./types";
@@ -39,6 +42,36 @@ export function safeParseJson<T>(raw: string, fallback: T): T {
   }
 }
 
+function normalizeLookupKey(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/['’`]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function primaryArtistKey(artist: string): string {
+  const first = artist.split(/\s*(?:,|&|feat\.?|ft\.?|x)\s*/i)[0] || artist;
+  return normalizeLookupKey(first) || normalizeLookupKey(artist);
+}
+
+function toListenerAvatar(m: MemberSummary): ListenerAvatar {
+  return {
+    id: m.id,
+    discordId: m.discordId,
+    username: m.username,
+    displayName: m.displayName,
+    avatarUrl: m.avatarUrl,
+  };
+}
+
+function pushUniqueListener(list: ListenerAvatar[], member: MemberSummary) {
+  if (!list.some((l) => l.id === member.id)) {
+    list.push(toListenerAvatar(member));
+  }
+}
+
 export function computeServerInsights(
   allRecaps: RawRecapForInsights[],
   timeframe: "all" | "weekly" | "monthly" = "all",
@@ -70,8 +103,28 @@ export function computeServerInsights(
     return true;
   });
 
-  const artistScores = new Map<string, { name: string; score: number; mentions: number }>();
-  const trackScores = new Map<string, { title: string; artist: string; score: number; mentions: number }>();
+  const artistScores = new Map<
+    string,
+    {
+      name: string;
+      score: number;
+      mentions: number;
+      trackPlays: number;
+      listeners: ListenerAvatar[];
+    }
+  >();
+  const artistTrackPlays = new Map<string, number>();
+  const trackScores = new Map<
+    string,
+    {
+      title: string;
+      artist: string;
+      score: number;
+      mentions: number;
+      artworkUrl?: string;
+      listeners: ListenerAvatar[];
+    }
+  >();
   const genreCounts = new Map<string, { name: string; count: number }>();
   const memberAgg = new Map<
     string,
@@ -81,6 +134,7 @@ export function computeServerInsights(
       totalStreams: number;
       recapCount: number;
       artists: Map<string, number>;
+      uniqueArtists: Set<string>;
       genres: Map<string, number>;
       platforms: Map<string, number>;
     }
@@ -97,39 +151,44 @@ export function computeServerInsights(
     if (r.platform === "tunesimo") tunesimo += 1;
     else statsfm += 1;
 
-    // Aggregate top artists (weight primary topArtist + topArtistsJson)
+    // 1. Aggregate Top Artists (#1 = 3 pts, #2 = 2 pts, #3 = 1 pt per member recap)
     const parsedArtists = safeParseJson<TopArtistEntry[]>(r.topArtistsJson, []);
+    const orderedArtistNames: string[] = [];
     const seenArtistsInRecap = new Set<string>();
 
-    const primaryArtistKey = r.topArtist.trim().toLowerCase();
-    if (primaryArtistKey) {
-      seenArtistsInRecap.add(primaryArtistKey);
-      const existing = artistScores.get(primaryArtistKey) ?? {
-        name: r.topArtist.trim(),
-        score: 0,
-        mentions: 0,
-      };
-      existing.score += 100 + Math.round(r.totalMinutes / 80);
-      existing.mentions += 1;
-      artistScores.set(primaryArtistKey, existing);
+    if (r.topArtist.trim()) {
+      const k = normalizeLookupKey(r.topArtist);
+      if (k) {
+        seenArtistsInRecap.add(k);
+        orderedArtistNames.push(r.topArtist.trim());
+      }
+    }
+    for (const a of parsedArtists) {
+      const name = a.name?.trim();
+      const k = normalizeLookupKey(name || "");
+      if (!name || !k || seenArtistsInRecap.has(k)) continue;
+      seenArtistsInRecap.add(k);
+      orderedArtistNames.push(name);
     }
 
-    parsedArtists.forEach((a, idx) => {
-      const key = a.name?.trim().toLowerCase();
-      if (!key || seenArtistsInRecap.has(key)) return;
-      seenArtistsInRecap.add(key);
+    orderedArtistNames.slice(0, 3).forEach((name, idx) => {
+      const key = normalizeLookupKey(name);
+      if (!key) return;
+      const pts = idx === 0 ? 3 : idx === 1 ? 2 : 1;
       const existing = artistScores.get(key) ?? {
-        name: a.name.trim(),
+        name,
         score: 0,
         mentions: 0,
+        trackPlays: 0,
+        listeners: [],
       };
-      existing.score += Math.max(20, 75 - idx * 12);
+      existing.score += pts;
       existing.mentions += 1;
+      pushUniqueListener(existing.listeners, r.member);
       artistScores.set(key, existing);
     });
 
-    // Aggregate top tracks using actual per-track play counts when available
-    // (avoid double-counting when r.topTrack appears in topTracksJson with its real track artist)
+    // 2. Aggregate Top Tracks by normalized title + primary artist, summing playCount
     const parsedTracks = safeParseJson<TopTrackEntry[]>(r.topTracksJson, []);
     const recapTracks: TopTrackEntry[] = [];
     const seenTrackTitlesInRecap = new Set<string>();
@@ -137,18 +196,20 @@ export function computeServerInsights(
     for (const t of parsedTracks) {
       const title = t.title?.trim();
       if (!title) continue;
-      const normTitle = title.toLowerCase();
-      if (seenTrackTitlesInRecap.has(normTitle)) continue;
+      const normTitle = normalizeLookupKey(title);
+      if (!normTitle || seenTrackTitlesInRecap.has(normTitle)) continue;
       seenTrackTitlesInRecap.add(normTitle);
       recapTracks.push({
         title,
         artist: t.artist?.trim() || r.topArtist.trim(),
         streams: t.streams,
+        artworkUrl: t.artworkUrl,
       });
     }
 
     const primaryTitle = r.topTrack.trim();
-    if (primaryTitle && !seenTrackTitlesInRecap.has(primaryTitle.toLowerCase())) {
+    const normPrimaryTitle = normalizeLookupKey(primaryTitle);
+    if (primaryTitle && normPrimaryTitle && !seenTrackTitlesInRecap.has(normPrimaryTitle)) {
       recapTracks.unshift({
         title: primaryTitle,
         artist: r.topArtist.trim(),
@@ -158,13 +219,18 @@ export function computeServerInsights(
     recapTracks.forEach((t, idx) => {
       const title = t.title.trim();
       const artist = (t.artist || r.topArtist).trim();
-      const key = `${title.toLowerCase()}::${artist.toLowerCase()}`;
+      const key = `${normalizeLookupKey(title)}::${primaryArtistKey(artist)}`;
       const existing = trackScores.get(key) ?? {
         title,
         artist,
         score: 0,
         mentions: 0,
+        artworkUrl: t.artworkUrl,
+        listeners: [],
       };
+      if (!existing.artworkUrl && t.artworkUrl) {
+        existing.artworkUrl = t.artworkUrl;
+      }
       const trackWeight =
         typeof t.streams === "number" && t.streams > 0
           ? t.streams
@@ -173,7 +239,16 @@ export function computeServerInsights(
             : Math.max(2, 5 - idx);
       existing.score += trackWeight;
       existing.mentions += 1;
+      pushUniqueListener(existing.listeners, r.member);
       trackScores.set(key, existing);
+
+      const pArtist = primaryArtistKey(artist);
+      if (pArtist) {
+        artistTrackPlays.set(
+          pArtist,
+          (artistTrackPlays.get(pArtist) ?? 0) + trackWeight
+        );
+      }
     });
 
     // Aggregate genres (merge formatting variants such as "K-Pop" and "kpop")
@@ -204,6 +279,7 @@ export function computeServerInsights(
       totalStreams: 0,
       recapCount: 0,
       artists: new Map<string, number>(),
+      uniqueArtists: new Set<string>(),
       genres: new Map<string, number>(),
       platforms: new Map<string, number>(),
     };
@@ -211,18 +287,34 @@ export function computeServerInsights(
     mEntry.totalStreams += r.totalStreams;
     mEntry.recapCount += 1;
     mEntry.artists.set(r.topArtist, (mEntry.artists.get(r.topArtist) ?? 0) + r.totalMinutes);
+    for (const aName of orderedArtistNames) {
+      const ak = normalizeLookupKey(aName);
+      if (ak) mEntry.uniqueArtists.add(ak);
+    }
     mEntry.genres.set(r.topGenre, (mEntry.genres.get(r.topGenre) ?? 0) + 1);
     mEntry.platforms.set(r.platform, (mEntry.platforms.get(r.platform) ?? 0) + 1);
     memberAgg.set(r.memberId, mEntry);
   }
 
-  const topArtistsChart = Array.from(artistScores.values())
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 6);
+  const topArtistsChart: ServerArtistRank[] = Array.from(artistScores.entries())
+    .map(([key, entry]) => ({
+      name: entry.name,
+      score: entry.score,
+      mentions: entry.mentions,
+      trackPlays: artistTrackPlays.get(key) ?? 0,
+      listeners: entry.listeners,
+    }))
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.trackPlays - a.trackPlays ||
+        b.mentions - a.mentions
+    )
+    .slice(0, 10);
 
-  const topTracksChart = Array.from(trackScores.values())
+  const topTracksChart: ServerTrackRank[] = Array.from(trackScores.values())
     .sort((a, b) => b.score - a.score || b.mentions - a.mentions)
-    .slice(0, 6);
+    .slice(0, 12);
 
   const totalGenreWeight = Array.from(genreCounts.values()).reduce((sum, g) => sum + g.count, 0) || 1;
   const dominantGenres = Array.from(genreCounts.values())
@@ -250,6 +342,7 @@ export function computeServerInsights(
         member: entry.member,
         totalMinutes: entry.totalMinutes,
         totalStreams: entry.totalStreams,
+        uniqueArtistsCount: entry.uniqueArtists.size,
         recapCount: entry.recapCount,
         topArtist,
         topGenre,

@@ -26,6 +26,7 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const file = formData.get("file");
+    const kind = formData.get("kind") === "banner" ? "banner" : "recap";
 
     if (!file || !(file instanceof File)) {
       return NextResponse.json({ error: "No image file provided" }, { status: 400 });
@@ -39,18 +40,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (file.size > MAX_BYTES) {
+    const maxBytes = kind === "banner" ? 4 * 1024 * 1024 : MAX_BYTES;
+    if (file.size > maxBytes) {
       return NextResponse.json(
-        { error: "Image must be under 8 MB." },
+        {
+          error:
+            kind === "banner"
+              ? "Banner image must be under 4 MB."
+              : "Image must be under 8 MB.",
+        },
         { status: 400 }
       );
     }
 
-    const filename = `recap-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
+    const prefix = kind === "banner" ? "banner" : "recap";
+    const folder = kind === "banner" ? "banners" : "recaps";
+    const filename = `${prefix}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
 
     // Production / Vercel Blob path when BLOB_READ_WRITE_TOKEN is configured
     if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const blob = await put(`recaps/${filename}`, file, {
+      const blob = await put(`${folder}/${filename}`, file, {
         access: "public",
         contentType: file.type,
       });

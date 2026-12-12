@@ -468,6 +468,7 @@ export function UploadRecapForm({
               title: idx === 0 && topTrack.trim() ? topTrack.trim() : t.resolvedTitle,
               artist: t.resolvedArtist || topArtist.trim(),
               streams: t.playCount,
+              artworkUrl: t.matches[0]?.artworkUrl,
             }))
           : undefined;
 
