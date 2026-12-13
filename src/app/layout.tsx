@@ -27,7 +27,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "RecapPium • Discord Music Recap Archive",
+  title: "Recappium • Discord Music Recap Archive",
   description:
     "Upload, archive, and compare weekly & monthly Tunesimo and stats.fm listening recaps with your Discord community.",
 };

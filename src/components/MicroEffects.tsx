@@ -185,26 +185,47 @@ export function MusicWatermark({
 }
 
 /**
- * Custom glowing purple-to-blue gradient soundwave/vinyl badge mark for RecapPium.
+ * Custom glowing electric-blue to purple circular music emblem for Recappium
+ * (stylized soundwave fused with a music note).
  */
-export function RecapPiumBrandMark({ className = "h-9 w-9" }: { className?: string }) {
+export function RecapPiumBrandMark({ className = "h-8 w-8 sm:h-9 sm:w-9" }: { className?: string }) {
   return (
-    <div
-      className={`relative flex items-center justify-center rounded-xl text-[#F8FAFC] shadow-glowVioletBlue ${className}`}
-      style={{
-        background: "linear-gradient(135deg, #8B5CF6 0%, #3B82F6 100%)",
-      }}
+    <svg
+      viewBox="0 0 36 36"
+      fill="none"
+      aria-hidden="true"
+      className={`shrink-0 drop-shadow-[0_0_8px_rgba(139,92,246,0.5)] ${className}`}
     >
-      <svg viewBox="0 0 28 28" className="h-5 w-5" fill="none" aria-hidden="true">
-        <circle cx="14" cy="14" r="10.5" stroke="rgba(248,250,252,0.45)" strokeWidth="1.3" />
-        <path
-          d="M6.5 14h2.2l1.6-4.5 2.4 9 2.6-10.5 2.2 8.5 1.8-4 2.2 1.5"
-          stroke="#F8FAFC"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </div>
+      <defs>
+        <linearGradient id="logo-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#3B82F6" />
+          <stop offset="100%" stopColor="#8B5CF6" />
+        </linearGradient>
+      </defs>
+      {/* Circular Gradient Emblem */}
+      <circle cx="18" cy="18" r="17" fill="url(#logo-grad)" />
+      <circle
+        cx="18"
+        cy="18"
+        r="16.25"
+        stroke="rgba(248, 250, 252, 0.28)"
+        strokeWidth="1.2"
+      />
+      {/* Stylized Soundwave (left) flowing into Music Note (right) */}
+      <path
+        d="M8.5 19.5V16.5M11.5 22V14M14.5 20.5V15.5"
+        stroke="#F8FAFC"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+      <path
+        d="M17.5 18L19 13.5L21 21V11.5L26.5 10V13.5L21 15"
+        stroke="#F8FAFC"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="19" cy="23" r="2.7" fill="#F8FAFC" />
+    </svg>
   );
 }

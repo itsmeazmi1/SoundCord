@@ -87,10 +87,10 @@ export function AppShell({
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
             {/* Brand Mark */}
             <Link href="/" className="group flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <RecapPiumBrandMark className="h-8 w-8 shrink-0 transition group-hover:scale-105 sm:h-9 sm:w-9" />
+              <RecapPiumBrandMark className="h-8 w-8 transition group-hover:scale-105 sm:h-9 sm:w-9" />
               <div className="min-w-0">
-                <span className="font-headline block truncate text-sm uppercase tracking-tight text-[#F8FAFC] sm:text-base">
-                  RecapPium
+                <span className="font-headline block truncate text-base tracking-tight text-[#F8FAFC] sm:text-lg">
+                  Recappium
                 </span>
                 <span className="font-telemetry block truncate text-[10px] font-medium text-[#A5B4FC]">
                   #music-recaps
