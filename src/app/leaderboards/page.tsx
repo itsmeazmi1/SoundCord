@@ -187,8 +187,10 @@ export default function LeaderboardsPage() {
     <AppShell>
       <div className="space-y-8">
         {/* Header + Scope Filters + Category Sub-Tabs */}
-        <section className="glass-card relative space-y-4 overflow-hidden rounded-3xl p-4 sm:p-6 md:p-7">
-          <MusicWatermark variant="wave" className="absolute right-4 top-2 hidden h-20 w-40 sm:block" />
+        <section className="glass-card relative z-20 space-y-4 rounded-3xl p-4 sm:p-6 md:p-7">
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+            <MusicWatermark variant="wave" className="absolute right-4 top-2 hidden h-20 w-40 sm:block" />
+          </div>
           <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="min-w-0">
               <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#A5B4FC]">

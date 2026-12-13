@@ -552,7 +552,7 @@ export default function ServerFeedPage() {
         </div>
 
         {/* Compact Filter Bar (Single Week Dropdown + Search + App/Member) */}
-        <section className="glass-card rounded-2xl p-4 sm:p-5">
+        <section className="glass-card relative z-20 rounded-2xl p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
             <WeekDropdownSelector
               timeframe={timeframe}
