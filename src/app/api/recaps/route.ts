@@ -163,9 +163,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (isSpotifyWeekly && totalMinutes <= 0) {
+    if (totalMinutes <= 0) {
       return NextResponse.json(
-        { error: "Total Minutes must be a positive number for Spotify Listening Stats." },
+        { error: "Total Minutes is required and must be greater than 0." },
+        { status: 400 }
+      );
+    }
+
+    if (platform === "tunesimo" && totalStreams <= 0) {
+      return NextResponse.json(
+        { error: "Total Streams / Tracks Played is required for Tunesimo recaps." },
         { status: 400 }
       );
     }

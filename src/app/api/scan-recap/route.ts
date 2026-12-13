@@ -58,7 +58,7 @@ async function normalizeAndResolveScan(raw: {
   artistsPlayed?: number;
   tracksPlayed?: number;
 }): Promise<ScannedRecapResult> {
-  const platform = /tunesimo/i.test(raw.platform || "")
+  const platform = /tunes[il1]mo/i.test(raw.platform || "")
     ? "tunesimo"
     : /spotify_listening_stats|spotify/i.test(raw.platform || "")
       ? "spotify_listening_stats"
@@ -148,6 +148,152 @@ async function normalizeAndResolveScan(raw: {
   };
 }
 
+function isAllowedRescanImageUrl(rawUrl: string): boolean {
+  try {
+    if (rawUrl.startsWith("/api/uploads/")) return true;
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    return parsed.hostname.endsWith(".public.blob.vercel-storage.com");
+  } catch {
+    return false;
+  }
+}
+
+async function runGeminiRecapScan(
+  base64Data: string,
+  mimeType: string,
+  apiKey: string
+): Promise<ScannedRecapResult | null> {
+  const prompt = `You are analyzing a music listening recap screenshot from Tunesimo, stats.fm, or Spotify Listening Stats (weekly card).
+Read BOTH the text overlays AND any album cover / artist artwork carefully (use cover art visuals when titles or artist names are truncated with "...").
+
+Return ONLY valid JSON matching this schema (omit or set null for fields not visible — Spotify Listening Stats weekly cards usually have no play counts, so set playCount/tracksPlayed to null when absent, EXCEPT topGenre and genres which should be inferred from the detected artists/tracks if not printed on the card):
+{
+  "platform": "tunesimo" | "stats.fm" | "spotify_listening_stats",
+  "timeframe": "weekly" | "monthly" | null (ONLY set if explicitly written as weekly/7 days/Spotify Listening Stats week or monthly/4 weeks/30 days; return null if only a month name like "november 2026" is shown),
+  "dateLabel": "exact date or month label visible on card, e.g. November 2026 or Dec 7 - Dec 13, 2026",
+  "monthYear": "YYYY-MM",
+  "topArtists": [{ "rank": 1, "name": "Artist Name" }, ... (up to 5 ranked artists)],
+  "topTracks": [
+    {
+      "rawTitle": "exact visible title text (preserve '...' if truncated, or full title if readable on cover art)",
+      "rawArtist": "exact visible artist text shown next to this song — IMPORTANT: on Spotify Listening Stats cards where Top songs have no artist text beside each song, return \"\" (empty string) unless unmistakably pictured next to that specific song; never copy Top Artists #1 onto every song",
+      "playCount": integer or null,
+      "truncated": true if the title or artist ends in '...' or is cut off
+    }
+  ],
+  "topGenre": "primary music genre visible on the card, or inferred from the detected top artists & tracks (e.g. K-Pop, Hip-Hop/Rap, R&B/Soul, Indie Pop, Electronic)",
+  "genres": ["2 to 4 concise music genres representing the detected top artists and tracks"],
+  "minutesPlayed": integer or null,
+  "artistsPlayed": integer or null,
+  "tracksPlayed": integer or null
+}`;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const geminiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+          apiKey
+        )}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(20000),
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType, data: base64Data } },
+                ],
+              },
+            ],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.1,
+            },
+          }),
+        }
+      );
+
+      if (!geminiRes.ok) {
+        const retryable = geminiRes.status === 429 || geminiRes.status >= 500;
+        console.warn("[scan-recap] Gemini non-OK:", geminiRes.status);
+        if (retryable && attempt === 0) {
+          await new Promise((r) => setTimeout(r, 1200));
+          continue;
+        }
+        return null;
+      }
+
+      const payload = (await geminiRes.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      };
+
+      const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        console.warn("[scan-recap] Gemini empty text payload");
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 800));
+          continue;
+        }
+        return null;
+      }
+
+      const jsonText = rawText
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+      const parsed = JSON.parse(jsonText) as Omit<
+        GeminiScanPayload,
+        "topTracks"
+      > & {
+        topTracks?: Array<{
+          rawTitle?: string;
+          title?: string;
+          rawArtist?: string;
+          artist?: string;
+          playCount?: number;
+          plays?: number;
+          truncated?: boolean;
+        }>;
+      };
+
+      return await normalizeAndResolveScan({
+        platform: parsed.platform,
+        timeframe: parsed.timeframe,
+        dateLabel: parsed.dateLabel,
+        monthYear: parsed.monthYear,
+        topArtists: parsed.topArtists,
+        topTracks: (parsed.topTracks ?? [])
+          .map((t) => ({
+            rawTitle: (t.rawTitle || t.title || "").trim(),
+            rawArtist: (t.rawArtist || t.artist || "").trim(),
+            playCount: t.playCount ?? t.plays,
+            truncated: t.truncated,
+          }))
+          .filter((t) => Boolean(t.rawTitle)),
+        topGenre: parsed.topGenre,
+        genres: parsed.genres,
+        minutesPlayed: parsed.minutesPlayed,
+        artistsPlayed: parsed.artistsPlayed,
+        tracksPlayed: parsed.tracksPlayed,
+      });
+    } catch (err) {
+      console.warn("[scan-recap] Gemini error on attempt", attempt + 1, err);
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 1000));
+        continue;
+      }
+      return null;
+    }
+  }
+
+  return null;
+}
+
 export async function POST(req: NextRequest) {
   const sessionMember = await getSessionMember();
   if (!sessionMember) {
@@ -160,10 +306,46 @@ export async function POST(req: NextRequest) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const contentType = req.headers.get("content-type") || "";
 
-  // Mode A: Client-side Tesseract.js OCR fallback payload -> resolve truncated tracks via iTunes/MusicBrainz
+  // Mode A: Client-side Tesseract.js OCR fallback OR imageUrl re-scan
   if (contentType.includes("application/json")) {
     try {
-      const body = (await req.json()) as { ocrExtracted?: ExtractedRecapFields };
+      const body = (await req.json()) as {
+        ocrExtracted?: ExtractedRecapFields;
+        imageUrl?: string;
+      };
+
+      if (body.imageUrl && apiKey && isAllowedRescanImageUrl(body.imageUrl)) {
+        const targetUrl = body.imageUrl.startsWith("/api/uploads/")
+          ? new URL(body.imageUrl, req.nextUrl.origin).toString()
+          : body.imageUrl;
+        const imgRes = await fetch(targetUrl, { signal: AbortSignal.timeout(10000) });
+        if (imgRes.ok) {
+          const contentTypeHeader = imgRes.headers.get("content-type") || "image/jpeg";
+          const mimeType = contentTypeHeader.includes("png")
+            ? "image/png"
+            : contentTypeHeader.includes("webp")
+              ? "image/webp"
+              : "image/jpeg";
+          const buf = Buffer.from(await imgRes.arrayBuffer());
+          const scanResult = await runGeminiRecapScan(
+            buf.toString("base64"),
+            mimeType,
+            apiKey
+          );
+          if (scanResult) {
+            return NextResponse.json({
+              mode: "gemini_vision",
+              configured: true,
+              scanResult,
+            });
+          }
+        }
+        return NextResponse.json(
+          { error: "Could not scan this recap image right now." },
+          { status: 502 }
+        );
+      }
+
       const ocr = body.ocrExtracted;
       if (!ocr) {
         return NextResponse.json({ error: "Missing ocrExtracted" }, { status: 400 });
@@ -241,99 +423,14 @@ export async function POST(req: NextRequest) {
     const base64Data = Buffer.from(await file.arrayBuffer()).toString("base64");
     const mimeType = file.type === "image/jpg" ? "image/jpeg" : file.type;
 
-    const prompt = `You are analyzing a music listening recap screenshot from Tunesimo, stats.fm, or Spotify Listening Stats (weekly card).
-Read BOTH the text overlays AND any album cover / artist artwork carefully (use cover art visuals when titles or artist names are truncated with "...").
-
-Return ONLY valid JSON matching this schema (omit or set null for fields not visible — Spotify Listening Stats weekly cards usually have no play counts, so set playCount/tracksPlayed to null when absent, EXCEPT topGenre and genres which should be inferred from the detected artists/tracks if not printed on the card):
-{
-  "platform": "tunesimo" | "stats.fm" | "spotify_listening_stats",
-  "timeframe": "weekly" | "monthly" | null (ONLY set if explicitly written as weekly/7 days/Spotify Listening Stats week or monthly/4 weeks/30 days; return null if only a month name like "november 2026" is shown),
-  "dateLabel": "exact date or month label visible on card, e.g. November 2026 or Dec 7 - Dec 13, 2026",
-  "monthYear": "YYYY-MM",
-  "topArtists": [{ "rank": 1, "name": "Artist Name" }, ... (up to 5 ranked artists)],
-  "topTracks": [
-    {
-      "rawTitle": "exact visible title text (preserve '...' if truncated, or full title if readable on cover art)",
-      "rawArtist": "exact visible artist text shown next to this song — IMPORTANT: on Spotify Listening Stats cards where Top songs have no artist text beside each song, return \"\" (empty string) unless unmistakably pictured next to that specific song; never copy Top Artists #1 onto every song",
-      "playCount": integer or null,
-      "truncated": true if the title or artist ends in '...' or is cut off
-    }
-  ],
-  "topGenre": "primary music genre visible on the card, or inferred from the detected top artists & tracks (e.g. K-Pop, Hip-Hop/Rap, R&B/Soul, Indie Pop, Electronic)",
-  "genres": ["2 to 4 concise music genres representing the detected top artists and tracks"],
-  "minutesPlayed": integer or null,
-  "artistsPlayed": integer or null,
-  "tracksPlayed": integer or null
-}`;
-
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-        apiKey
-      )}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inlineData: { mimeType, data: base64Data } },
-              ],
-            },
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.1,
-          },
-        }),
-      }
-    );
-
-    if (!geminiRes.ok) {
+    const scanResult = await runGeminiRecapScan(base64Data, mimeType, apiKey);
+    if (!scanResult) {
       return NextResponse.json({
         mode: "client_ocr",
         configured: true,
         fallback: true,
       });
     }
-
-    const payload = (await geminiRes.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-
-    const jsonText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!jsonText) {
-      return NextResponse.json({
-        mode: "client_ocr",
-        configured: true,
-        fallback: true,
-      });
-    }
-
-    const parsed = JSON.parse(jsonText) as GeminiScanPayload;
-    const scanResult = await normalizeAndResolveScan({
-      platform: parsed.platform,
-      timeframe: parsed.timeframe,
-      dateLabel: parsed.dateLabel,
-      monthYear: parsed.monthYear,
-      topArtists: parsed.topArtists,
-      topTracks: (parsed.topTracks ?? [])
-        .filter((t): t is Required<Pick<NonNullable<typeof t>, "rawTitle">> & typeof t => Boolean(t.rawTitle))
-        .map((t) => ({
-          rawTitle: t.rawTitle,
-          rawArtist: t.rawArtist || "",
-          playCount: t.playCount,
-          truncated: t.truncated,
-        })),
-      topGenre: parsed.topGenre,
-      genres: parsed.genres,
-      minutesPlayed: parsed.minutesPlayed,
-      artistsPlayed: parsed.artistsPlayed,
-      tracksPlayed: parsed.tracksPlayed,
-    });
 
     return NextResponse.json({
       mode: "gemini_vision",

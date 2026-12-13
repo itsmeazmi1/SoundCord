@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionMember } from "@/lib/auth";
 import { PUBLIC_MEMBER_SELECT, toRecapDTO } from "@/lib/mappers";
 import { prisma } from "@/lib/prisma";
-import { enrichRecapsWithCatalog } from "@/lib/recapEnricher";
+import {
+  enrichRecapsWithCatalog,
+  enrichTopTracksList,
+} from "@/lib/recapEnricher";
 
 const RECAP_INCLUDE = {
   member: {
@@ -80,20 +83,95 @@ export async function PATCH(
       topGenre?: string;
       totalMinutes?: number;
       totalStreams?: number;
+      topArtists?: { name: string; minutes?: number; imageUrl?: string }[];
+      topTracks?: { title: string; artist: string; streams?: number; artworkUrl?: string }[];
+      genres?: string[];
       caption?: string | null;
     };
+
+    const nextPlatform =
+      body.platform === "tunesimo"
+        ? "tunesimo"
+        : body.platform === "spotify_listening_stats"
+          ? "spotify_listening_stats"
+          : body.platform === "stats.fm"
+            ? "stats.fm"
+            : existing.platform;
+    const isSpotifyWeekly = nextPlatform === "spotify_listening_stats";
+    const nextTopArtist = body.topArtist?.trim() || existing.topArtist;
+    const nextTopTrack = body.topTrack?.trim() || existing.topTrack;
+    const nextTopGenre = body.topGenre?.trim() || existing.topGenre;
+    const nextMinutes =
+      body.totalMinutes !== undefined
+        ? Math.max(0, Math.round(Number(body.totalMinutes) || 0))
+        : existing.totalMinutes;
+    const nextStreams = isSpotifyWeekly
+      ? 0
+      : body.totalStreams !== undefined
+        ? Math.max(0, Math.round(Number(body.totalStreams) || 0))
+        : existing.totalStreams;
+
+    let topArtistsJsonUpdate: string | undefined;
+    let candidateArtistsForTracks: string[] = [];
+    if (Array.isArray(body.topArtists)) {
+      const cleanedArtists = body.topArtists
+        .filter((a) => a.name?.trim())
+        .slice(0, 5)
+        .map((a, idx) => ({
+          name: a.name.trim(),
+          ...(isSpotifyWeekly
+            ? {}
+            : {
+                minutes:
+                  typeof a.minutes === "number" && a.minutes > 0
+                    ? Math.round(a.minutes)
+                    : Math.max(
+                        60,
+                        Math.round((nextMinutes || 1000) * Math.max(0.08, 0.35 - idx * 0.06))
+                      ),
+              }),
+          ...(a.imageUrl?.trim() ? { imageUrl: a.imageUrl.trim() } : {}),
+        }));
+      if (cleanedArtists.length > 0) {
+        topArtistsJsonUpdate = JSON.stringify(cleanedArtists);
+        candidateArtistsForTracks = cleanedArtists.map((a) => a.name);
+      }
+    }
+
+    let topTracksJsonUpdate: string | undefined;
+    if (Array.isArray(body.topTracks)) {
+      const cleanedTracks = body.topTracks
+        .filter((t) => t.title?.trim())
+        .slice(0, 5)
+        .map((t) => ({
+          title: t.title.trim(),
+          artist: isSpotifyWeekly
+            ? t.artist?.trim() || ""
+            : t.artist?.trim() || nextTopArtist,
+          ...(!isSpotifyWeekly &&
+          typeof t.streams === "number" &&
+          t.streams > 0
+            ? { streams: Math.round(t.streams) }
+            : {}),
+          ...(t.artworkUrl?.trim() ? { artworkUrl: t.artworkUrl.trim() } : {}),
+        }));
+      if (cleanedTracks.length > 0) {
+        const { tracks: enrichedTracks } = await enrichTopTracksList(
+          cleanedTracks,
+          nextTopArtist,
+          {
+            platform: nextPlatform,
+            candidateArtists: candidateArtistsForTracks,
+          }
+        );
+        topTracksJsonUpdate = JSON.stringify(enrichedTracks);
+      }
+    }
 
     const updated = await prisma.recap.update({
       where: { id },
       data: {
-        platform:
-          body.platform === "tunesimo"
-            ? "tunesimo"
-            : body.platform === "spotify_listening_stats"
-              ? "spotify_listening_stats"
-              : body.platform === "stats.fm"
-                ? "stats.fm"
-                : existing.platform,
+        platform: nextPlatform,
         timeframe:
           body.timeframe === "weekly"
             ? "weekly"
@@ -102,17 +180,16 @@ export async function PATCH(
               : existing.timeframe,
         periodLabel: body.periodLabel?.trim() || existing.periodLabel,
         monthYear: body.monthYear?.trim() || existing.monthYear,
-        topArtist: body.topArtist?.trim() || existing.topArtist,
-        topTrack: body.topTrack?.trim() || existing.topTrack,
-        topGenre: body.topGenre?.trim() || existing.topGenre,
-        totalMinutes:
-          body.totalMinutes !== undefined
-            ? Math.max(0, Math.round(Number(body.totalMinutes) || 0))
-            : existing.totalMinutes,
-        totalStreams:
-          body.totalStreams !== undefined
-            ? Math.max(0, Math.round(Number(body.totalStreams) || 0))
-            : existing.totalStreams,
+        topArtist: nextTopArtist,
+        topTrack: nextTopTrack,
+        topGenre: nextTopGenre,
+        totalMinutes: nextMinutes,
+        totalStreams: nextStreams,
+        ...(topArtistsJsonUpdate ? { topArtistsJson: topArtistsJsonUpdate } : {}),
+        ...(topTracksJsonUpdate ? { topTracksJson: topTracksJsonUpdate } : {}),
+        ...(Array.isArray(body.genres) && body.genres.length > 0
+          ? { genresJson: JSON.stringify(body.genres) }
+          : {}),
         caption:
           body.caption !== undefined
             ? body.caption?.trim() || null

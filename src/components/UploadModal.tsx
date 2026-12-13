@@ -50,6 +50,16 @@ const EMPTY_SPOTIFY_ARTISTS = (): SpotifyArtistSlot[] =>
 const EMPTY_SPOTIFY_TRACKS = (): SpotifyTrackSlot[] =>
   Array.from({ length: 5 }, () => ({ title: "", artist: "" }));
 
+interface StandardTrackSlot {
+  title: string;
+  artist: string;
+  streams: string;
+  artworkUrl?: string;
+}
+
+const EMPTY_STANDARD_TRACKS = (): StandardTrackSlot[] =>
+  Array.from({ length: 3 }, () => ({ title: "", artist: "", streams: "" }));
+
 const SAMPLE_TUNESIMO_JSON = {
   platform: "tunesimo",
   timeframe: "weekly",
@@ -158,6 +168,9 @@ export function UploadRecapForm({
   );
   const [spotifyTracks, setSpotifyTracks] = useState<SpotifyTrackSlot[]>(
     EMPTY_SPOTIFY_TRACKS
+  );
+  const [manualTracks, setManualTracks] = useState<StandardTrackSlot[]>(
+    EMPTY_STANDARD_TRACKS
   );
   const [caption, setCaption] = useState("");
 
@@ -315,6 +328,25 @@ export function UploadRecapForm({
         };
       });
       setSpotifyTracks(nextTracks);
+
+      const standardCount = Math.max(3, Math.min(5, result.topTracks.length));
+      const nextStandard: StandardTrackSlot[] = Array.from(
+        { length: standardCount },
+        (_, i) => {
+          const item = result.topTracks[i];
+          if (!item) return { title: "", artist: "", streams: "" };
+          return {
+            title: item.resolvedTitle,
+            artist: item.resolvedArtist || primaryArtist || "",
+            streams:
+              typeof item.playCount === "number" && item.playCount > 0
+                ? String(item.playCount)
+                : "",
+            artworkUrl: item.artworkUrl || item.matches[0]?.artworkUrl,
+          };
+        }
+      );
+      setManualTracks(nextStandard);
     }
 
     setScanResult(result);
@@ -424,6 +456,17 @@ export function UploadRecapForm({
           : t
       )
     );
+    setManualTracks((prev) =>
+      prev.map((t, idx) =>
+        idx === trackIndex
+          ? {
+              ...t,
+              title: matchTitle,
+              artist: matchArtist || t.artist,
+            }
+          : t
+      )
+    );
     if (trackIndex === 0) {
       setTopTrack(matchTitle);
       if (matchArtist) {
@@ -506,9 +549,16 @@ export function UploadRecapForm({
     try {
       const isSpotifyWeekly = platform === "spotify_listening_stats";
       const parsedMinutes = Math.max(0, Math.round(Number(totalMinutes) || 0));
+      const parsedStreams = Math.max(0, Math.round(Number(totalStreams) || 0));
 
-      if (isSpotifyWeekly && parsedMinutes <= 0) {
+      if (parsedMinutes <= 0) {
         setError("Total Minutes is required and must be greater than 0.");
+        setSubmitting(false);
+        return;
+      }
+
+      if (platform === "tunesimo" && parsedStreams <= 0) {
+        setError("Total Streams / Tracks Played is required for Tunesimo recaps.");
         setSubmitting(false);
         return;
       }
@@ -553,6 +603,17 @@ export function UploadRecapForm({
               ),
             }));
 
+      const nonEmptyManualTracks = manualTracks
+        .filter((t) => t.title.trim())
+        .slice(0, 5)
+        .map((t, idx) => ({
+          title:
+            idx === 0 && topTrack.trim() ? topTrack.trim() : t.title.trim(),
+          artist: t.artist.trim() || finalTopArtist,
+          ...(Number(t.streams) > 0 ? { streams: Math.round(Number(t.streams)) } : {}),
+          ...(t.artworkUrl ? { artworkUrl: t.artworkUrl } : {}),
+        }));
+
       const topTracks = isSpotifyWeekly
         ? spotifyTracks
             .filter((t) => t.title.trim())
@@ -562,15 +623,17 @@ export function UploadRecapForm({
               artist: t.artist.trim(),
               ...(t.artworkUrl ? { artworkUrl: t.artworkUrl } : {}),
             }))
-        : scannedTracks.length > 0
-          ? scannedTracks.map((t, idx) => ({
-              title:
-                idx === 0 && topTrack.trim() ? topTrack.trim() : t.resolvedTitle,
-              artist: t.resolvedArtist || topArtist.trim(),
-              streams: t.playCount,
-              artworkUrl: t.artworkUrl || t.matches[0]?.artworkUrl,
-            }))
-          : undefined;
+        : nonEmptyManualTracks.length > 0
+          ? nonEmptyManualTracks
+          : scannedTracks.length > 0
+            ? scannedTracks.map((t, idx) => ({
+                title:
+                  idx === 0 && topTrack.trim() ? topTrack.trim() : t.resolvedTitle,
+                artist: t.resolvedArtist || topArtist.trim(),
+                streams: t.playCount,
+                artworkUrl: t.artworkUrl || t.matches[0]?.artworkUrl,
+              }))
+            : [{ title: finalTopTrack, artist: finalTopArtist }];
 
       const res = await fetch("/api/recaps", {
         method: "POST",
@@ -1197,7 +1260,13 @@ export function UploadRecapForm({
               type="text"
               required
               value={topTrack}
-              onChange={(e) => setTopTrack(e.target.value)}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                setTopTrack(nextVal);
+                setManualTracks((prev) =>
+                  prev.map((t, idx) => (idx === 0 ? { ...t, title: nextVal } : t))
+                );
+              }}
               placeholder="e.g. places to be"
               className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
             />
@@ -1220,11 +1289,12 @@ export function UploadRecapForm({
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
-                Total Minutes
+                Total Minutes *
               </label>
               <input
                 type="number"
-                min={0}
+                required
+                min={1}
                 value={totalMinutes}
                 onChange={(e) => setTotalMinutes(e.target.value)}
                 placeholder="2150"
@@ -1233,11 +1303,12 @@ export function UploadRecapForm({
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
-                Total Streams
+                Total Streams {platform === "tunesimo" ? "*" : ""}
               </label>
               <input
                 type="number"
-                min={0}
+                required={platform === "tunesimo"}
+                min={platform === "tunesimo" ? 1 : 0}
                 value={totalStreams}
                 onChange={(e) => setTotalStreams(e.target.value)}
                 placeholder="580"
@@ -1248,7 +1319,7 @@ export function UploadRecapForm({
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
-              Top 5 Artists (comma-separated, for Music Twin)
+              Top Artists (comma-separated, #1–#3 or #1–#5)
             </label>
             <input
               type="text"
@@ -1257,6 +1328,78 @@ export function UploadRecapForm({
               placeholder="Fred again.., Jamie xx, Kaytranada"
               className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
             />
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-white/10 bg-[#121212]/70 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-300">
+                Top Tracks &amp; Plays (auto-filled or edit manually)
+              </span>
+              {manualTracks.length < 5 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setManualTracks((prev) => [
+                      ...prev,
+                      { title: "", artist: "", streams: "" },
+                    ])
+                  }
+                  className="text-[11px] font-semibold text-[#38BDF8] hover:underline"
+                >
+                  + Add track
+                </button>
+              )}
+            </div>
+            {manualTracks.map((slot, idx) => (
+              <div key={idx} className="grid grid-cols-12 gap-1.5">
+                <input
+                  type="text"
+                  value={idx === 0 ? topTrack : slot.title}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    if (idx === 0) setTopTrack(nextVal);
+                    setManualTracks((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, title: nextVal, artworkUrl: undefined }
+                          : item
+                      )
+                    );
+                  }}
+                  placeholder={`#${idx + 1} Song title`}
+                  className="col-span-5 rounded-lg border border-white/10 bg-[#18181b] px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-spotify"
+                />
+                <input
+                  type="text"
+                  value={slot.artist}
+                  onChange={(e) =>
+                    setManualTracks((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, artist: e.target.value, artworkUrl: undefined }
+                          : item
+                      )
+                    )
+                  }
+                  placeholder="Artist"
+                  className="col-span-4 rounded-lg border border-white/10 bg-[#18181b] px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-spotify"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  value={slot.streams}
+                  onChange={(e) =>
+                    setManualTracks((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, streams: e.target.value } : item
+                      )
+                    )
+                  }
+                  placeholder="Plays"
+                  className="col-span-3 rounded-lg border border-white/10 bg-[#18181b] px-2 py-1.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-spotify"
+                />
+              </div>
+            ))}
           </div>
 
           <div>
@@ -1316,15 +1459,21 @@ export function UploadRecapForm({
         )}
         <button
           type="submit"
-          disabled={submitting || lockStatus.locked}
+          disabled={submitting || scanningOcr || uploadingImage || lockStatus.locked}
           className="btn-primary-gradient inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold disabled:opacity-50"
         >
-          {submitting ? (
+          {submitting || scanningOcr || uploadingImage ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <Upload className="h-4 w-4" />
           )}
-          {submitting ? "Archiving..." : "Publish to Server Feed"}
+          {scanningOcr
+            ? "Scanning Image..."
+            : uploadingImage
+              ? "Uploading Image..."
+              : submitting
+                ? "Archiving..."
+                : "Publish to Server Feed"}
         </button>
       </div>
     </form>
@@ -1403,7 +1552,11 @@ export function EditRecapModal({
   const [totalStreams, setTotalStreams] = useState(
     String(recap?.totalStreams ?? 0)
   );
+  const [topArtistsCsv, setTopArtistsCsv] = useState("");
+  const [editTracks, setEditTracks] = useState<StandardTrackSlot[]>([]);
   const [caption, setCaption] = useState(recap?.caption || "");
+  const [rescanning, setRescanning] = useState(false);
+  const [rescanMessage, setRescanMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1415,18 +1568,118 @@ export function EditRecapModal({
       setTopGenre(recap.topGenre);
       setTotalMinutes(String(recap.totalMinutes));
       setTotalStreams(String(recap.totalStreams));
+      setTopArtistsCsv(recap.topArtists.map((a) => a.name).join(", "));
+      const minSlots = recap.platform === "spotify_listening_stats" ? 5 : 3;
+      const count = Math.max(minSlots, recap.topTracks.length);
+      setEditTracks(
+        Array.from({ length: count }, (_, idx) => {
+          const item = recap.topTracks[idx];
+          return item
+            ? {
+                title: item.title,
+                artist: item.artist,
+                streams:
+                  typeof item.streams === "number" && item.streams > 0
+                    ? String(item.streams)
+                    : "",
+                artworkUrl: item.artworkUrl,
+              }
+            : { title: "", artist: "", streams: "" };
+        })
+      );
       setCaption(recap.caption || "");
+      setRescanMessage(null);
       setError(null);
     }
   }, [recap]);
 
   if (!recap) return null;
 
+  const isSpotifyStats = recap.platform === "spotify_listening_stats";
+
+  const handleRescanImage = async () => {
+    if (!recap.imageUrl) return;
+    setRescanning(true);
+    setError(null);
+    setRescanMessage(null);
+    try {
+      const res = await fetch("/api/scan-recap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageUrl: recap.imageUrl }),
+      });
+      const data = (await res.json()) as {
+        scanResult?: ScannedRecapResult;
+        error?: string;
+      };
+      if (!res.ok || !data.scanResult) {
+        setError(data.error || "Could not scan this recap image right now.");
+        return;
+      }
+      const sr = data.scanResult;
+      if (sr.topArtists.length > 0) {
+        setTopArtist(sr.topArtists[0].name);
+        setTopArtistsCsv(sr.topArtists.map((a) => a.name).join(", "));
+      }
+      if (sr.topTracks.length > 0) {
+        setTopTrack(sr.topTracks[0].resolvedTitle);
+        const slotCount = isSpotifyStats ? 5 : Math.max(3, sr.topTracks.length);
+        setEditTracks(
+          Array.from({ length: slotCount }, (_, idx) => {
+            const t = sr.topTracks[idx];
+            return t
+              ? {
+                  title: t.resolvedTitle,
+                  artist: t.resolvedArtist || "",
+                  streams:
+                    typeof t.playCount === "number" && t.playCount > 0
+                      ? String(t.playCount)
+                      : "",
+                  artworkUrl: t.artworkUrl || t.matches[0]?.artworkUrl,
+                }
+              : { title: "", artist: "", streams: "" };
+          })
+        );
+      }
+      if (sr.topGenre) setTopGenre(sr.topGenre);
+      if (sr.minutesPlayed) setTotalMinutes(String(sr.minutesPlayed));
+      if (!isSpotifyStats && sr.tracksPlayed) {
+        setTotalStreams(String(sr.tracksPlayed));
+      }
+      setRescanMessage("Scanned stats & tracks from image! Review and click Save Changes.");
+    } catch {
+      setError("Network error while scanning image.");
+    } finally {
+      setRescanning(false);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
     try {
+      const topArtists = topArtistsCsv
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 5)
+        .map((name) => ({ name }));
+
+      const topTracks = editTracks
+        .filter((t) => t.title.trim())
+        .slice(0, 5)
+        .map((t, idx) => ({
+          title: idx === 0 && topTrack.trim() ? topTrack.trim() : t.title.trim(),
+          artist: isSpotifyStats
+            ? t.artist.trim()
+            : t.artist.trim() || topArtist.trim(),
+          ...(!isSpotifyStats && Number(t.streams) > 0
+            ? { streams: Math.round(Number(t.streams)) }
+            : {}),
+          ...(t.artworkUrl ? { artworkUrl: t.artworkUrl } : {}),
+        }));
+
       const res = await fetch(`/api/recaps/${recap.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -1437,6 +1690,8 @@ export function EditRecapModal({
           topGenre,
           totalMinutes: Number(totalMinutes) || 0,
           totalStreams: Number(totalStreams) || 0,
+          ...(topArtists.length > 0 ? { topArtists } : {}),
+          ...(topTracks.length > 0 ? { topTracks } : {}),
           caption,
         }),
       });
@@ -1460,7 +1715,7 @@ export function EditRecapModal({
       onClick={onClose}
     >
       <div
-        className="glass-card relative max-h-[90vh] w-[95vw] max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#18181b] p-4 sm:w-full sm:p-6"
+        className="glass-card relative max-h-[90vh] w-[95vw] max-w-xl overflow-y-auto rounded-2xl border border-white/10 bg-[#18181b] p-4 sm:w-full sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -1471,10 +1726,35 @@ export function EditRecapModal({
           <X className="h-5 w-5" />
         </button>
 
-        <h2 className="mb-1 text-lg font-extrabold text-white">Edit Recap</h2>
-        <p className="mb-4 text-xs text-zinc-400">
-          Update metadata or caption for your archived recap.
-        </p>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 pr-8">
+          <div>
+            <h2 className="text-lg font-extrabold text-white">Edit Recap</h2>
+            <p className="text-xs text-zinc-400">
+              Update stats, top artists, tracks, or re-scan your uploaded graphic.
+            </p>
+          </div>
+          {recap.imageUrl && (
+            <button
+              type="button"
+              disabled={rescanning}
+              onClick={handleRescanImage}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/35 bg-violet-500/15 px-3 py-1.5 text-xs font-bold text-[#A5B4FC] transition hover:bg-violet-500/25 disabled:opacity-50"
+            >
+              {rescanning ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" />
+              )}
+              {rescanning ? "Scanning..." : "Re-scan Image"}
+            </button>
+          )}
+        </div>
+
+        {rescanMessage && (
+          <p className="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+            {rescanMessage}
+          </p>
+        )}
 
         <form onSubmit={handleSave} className="space-y-3.5">
           <div>
@@ -1511,7 +1791,13 @@ export function EditRecapModal({
                 type="text"
                 required
                 value={topTrack}
-                onChange={(e) => setTopTrack(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setTopTrack(val);
+                  setEditTracks((prev) =>
+                    prev.map((t, i) => (i === 0 ? { ...t, title: val } : t))
+                  );
+                }}
                 className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white outline-none focus:border-spotify"
               />
             </div>
@@ -1519,9 +1805,7 @@ export function EditRecapModal({
 
           <div
             className={`grid gap-2.5 ${
-              recap.platform === "spotify_listening_stats"
-                ? "grid-cols-2"
-                : "grid-cols-3"
+              isSpotifyStats ? "grid-cols-2" : "grid-cols-3"
             }`}
           >
             <div>
@@ -1542,13 +1826,14 @@ export function EditRecapModal({
               </label>
               <input
                 type="number"
-                min={recap.platform === "spotify_listening_stats" ? 1 : 0}
+                min={1}
+                required
                 value={totalMinutes}
                 onChange={(e) => setTotalMinutes(e.target.value)}
                 className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white outline-none focus:border-spotify"
               />
             </div>
-            {recap.platform !== "spotify_listening_stats" && (
+            {!isSpotifyStats && (
               <div>
                 <label className="mb-1 block text-xs font-semibold text-zinc-400">
                   Streams
@@ -1562,6 +1847,79 @@ export function EditRecapModal({
                 />
               </div>
             )}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-zinc-400">
+              Top Artists (comma-separated)
+            </label>
+            <input
+              type="text"
+              value={topArtistsCsv}
+              onChange={(e) => setTopArtistsCsv(e.target.value)}
+              placeholder="Artist 1, Artist 2, Artist 3"
+              className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white outline-none focus:border-spotify"
+            />
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-white/10 bg-[#121212]/80 p-3">
+            <span className="block text-xs font-semibold text-zinc-300">
+              Top Tracks
+            </span>
+            {editTracks.map((slot, idx) => (
+              <div key={idx} className="grid grid-cols-12 gap-1.5">
+                <input
+                  type="text"
+                  value={idx === 0 ? topTrack : slot.title}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (idx === 0) setTopTrack(val);
+                    setEditTracks((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, title: val, artworkUrl: undefined }
+                          : item
+                      )
+                    );
+                  }}
+                  placeholder={`#${idx + 1} Song`}
+                  className="col-span-6 rounded-lg border border-white/10 bg-[#18181b] px-2.5 py-1.5 text-xs text-white outline-none focus:border-spotify"
+                />
+                <input
+                  type="text"
+                  value={slot.artist}
+                  onChange={(e) =>
+                    setEditTracks((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, artist: e.target.value, artworkUrl: undefined }
+                          : item
+                      )
+                    )
+                  }
+                  placeholder={isSpotifyStats ? "Artist (optional)" : "Artist"}
+                  className={`${
+                    isSpotifyStats ? "col-span-6" : "col-span-4"
+                  } rounded-lg border border-white/10 bg-[#18181b] px-2.5 py-1.5 text-xs text-white outline-none focus:border-spotify`}
+                />
+                {!isSpotifyStats && (
+                  <input
+                    type="number"
+                    min={0}
+                    value={slot.streams}
+                    onChange={(e) =>
+                      setEditTracks((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, streams: e.target.value } : item
+                        )
+                      )
+                    }
+                    placeholder="Plays"
+                    className="col-span-2 rounded-lg border border-white/10 bg-[#18181b] px-2 py-1.5 text-xs text-white outline-none focus:border-spotify"
+                  />
+                )}
+              </div>
+            ))}
           </div>
 
           <div>
