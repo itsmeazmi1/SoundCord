@@ -274,7 +274,7 @@ export function AppShell({
           {mobileNavOpen && (
             <nav
               aria-label="Mobile navigation"
-              className="space-y-1.5 border-t border-violet-500/20 bg-[#0b0c1c]/98 px-3 py-3 md:hidden"
+              className="space-y-1.5 border-t border-violet-500/20 bg-[#0b0c1c] px-3 py-3 md:hidden"
             >
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;

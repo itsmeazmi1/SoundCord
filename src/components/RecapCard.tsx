@@ -142,7 +142,7 @@ export function RecapCard({
               {menuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 z-20 mt-1.5 w-36 overflow-hidden rounded-xl border border-violet-500/25 bg-[#111226]/98 p-1 shadow-2xl backdrop-blur-xl"
+                  className="absolute right-0 z-20 mt-1.5 w-36 overflow-hidden rounded-xl border border-violet-500/25 bg-[#111226] p-1 shadow-2xl"
                 >
                   {onEditRecap && (
                     <button

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar,
+  CalendarRange,
   Check,
   ChevronDown,
   History,
@@ -21,7 +22,7 @@ interface WeekOption {
   value: string;
   label: string;
   sublabel?: string;
-  group: "weekly" | "archive";
+  group: "weekly" | "monthly" | "archive";
   isCurrent?: boolean;
   timeframe: "all" | "weekly" | "monthly";
   monthYear: string;
@@ -122,7 +123,7 @@ export function WeekDropdownSelector({
         value: `monthly:${ym}:all`,
         label: getMonthYearDisplay(ym),
         sublabel: "Full Month",
-        group: "archive",
+        group: "monthly",
         timeframe: "monthly",
         monthYear: ym,
         weekNumber: "all",
@@ -167,6 +168,7 @@ export function WeekDropdownSelector({
     options.find((o) => o.value === currentValue) ?? options[0];
 
   const weeklyOptions = options.filter((o) => o.group === "weekly");
+  const monthlyOptions = options.filter((o) => o.group === "monthly");
   const archiveOptions = options.filter((o) => o.group === "archive");
 
   const renderOptionButton = (opt: WeekOption) => {
@@ -187,8 +189,8 @@ export function WeekDropdownSelector({
         }}
         className={`flex min-h-[42px] w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
           isSelected
-            ? "border border-violet-400/45 bg-gradient-to-r from-[#8B5CF6]/25 to-[#3B82F6]/20 text-[#F8FAFC]"
-            : "border border-transparent text-[#CBD5E1] hover:bg-violet-500/15 hover:text-white"
+            ? "border border-violet-400/50 bg-[#1c1f42] text-[#F8FAFC]"
+            : "border border-transparent text-[#CBD5E1] hover:bg-[#181a38] hover:text-white"
         }`}
       >
         <div className="flex min-w-0 items-center gap-2.5">
@@ -199,10 +201,12 @@ export function WeekDropdownSelector({
             </span>
           ) : opt.group === "weekly" ? (
             <Calendar className="h-3.5 w-3.5 shrink-0 text-[#A78BFA]" />
+          ) : opt.group === "monthly" ? (
+            <CalendarRange className="h-3.5 w-3.5 shrink-0 text-[#60A5FA]" />
           ) : opt.timeframe === "all" ? (
             <History className="h-3.5 w-3.5 shrink-0 text-[#38BDF8]" />
           ) : (
-            <Layers className="h-3.5 w-3.5 shrink-0 text-[#60A5FA]" />
+            <Layers className="h-3.5 w-3.5 shrink-0 text-[#38BDF8]" />
           )}
 
           <div className="min-w-0">
@@ -217,7 +221,7 @@ export function WeekDropdownSelector({
               )}
             </div>
             {opt.sublabel && (
-              <span className="font-telemetry block truncate text-[10px] text-[#A5B4FC]/75">
+              <span className="font-telemetry block truncate text-[10px] text-[#A5B4FC]/80">
                 {opt.sublabel}
               </span>
             )}
@@ -233,7 +237,7 @@ export function WeekDropdownSelector({
 
   return (
     <div ref={containerRef} className="relative w-full sm:w-auto">
-      {/* Decorated Glassmorphic Trigger Pill */}
+      {/* Decorated Solid Trigger Pill */}
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -241,12 +245,12 @@ export function WeekDropdownSelector({
         aria-expanded={open}
         className={`group flex min-h-[42px] w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-left transition sm:w-auto sm:min-w-[235px] ${
           open
-            ? "border-[#38BDF8]/60 bg-gradient-to-r from-[#8B5CF6]/20 via-[#151734] to-[#3B82F6]/20 shadow-glowVioletBlue"
-            : "border-violet-400/30 bg-gradient-to-r from-[#8B5CF6]/12 via-[#090914]/90 to-[#3B82F6]/12 hover:border-violet-400/55"
+            ? "border-[#38BDF8]/65 bg-[#151734] shadow-glowVioletBlue"
+            : "border-violet-400/35 bg-[#0e1024] hover:border-violet-400/60 hover:bg-[#141630]"
         }`}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#8B5CF6]/30 to-[#3B82F6]/30 text-[#38BDF8] ring-1 ring-violet-400/30">
+          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#8B5CF6]/35 to-[#3B82F6]/35 text-[#38BDF8] ring-1 ring-violet-400/35">
             {selectedOption.isCurrent ? (
               <Sparkles className="h-3.5 w-3.5" />
             ) : (
@@ -275,26 +279,35 @@ export function WeekDropdownSelector({
         />
       </button>
 
-      {/* Decorated Dark-Indigo Popover Menu */}
+      {/* Opaque 3-Category Dark-Indigo Popover Menu */}
       {open && (
         <div
           role="listbox"
-          aria-label="Choose week or archive period"
-          className="absolute left-0 z-40 mt-2 max-h-80 w-full min-w-[250px] overflow-y-auto rounded-2xl border border-violet-400/30 bg-[#111226]/98 p-2 shadow-2xl backdrop-blur-xl sm:w-72"
+          aria-label="Choose weekly, monthly, or archive view"
+          className="absolute left-0 z-50 mt-2 max-h-80 w-full min-w-[260px] overflow-y-auto rounded-2xl border border-violet-400/35 bg-[#0e1024] p-2 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.95)] sm:w-72"
         >
           {weeklyOptions.length > 0 && (
             <div className="space-y-1">
-              <p className="px-2.5 pb-0.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#A5B4FC]/70">
-                Weekly Drops
+              <p className="px-2.5 pb-0.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#A78BFA]">
+                Weekly
               </p>
               {weeklyOptions.map(renderOptionButton)}
             </div>
           )}
 
+          {monthlyOptions.length > 0 && (
+            <div className="mt-2 space-y-1 border-t border-violet-500/20 pt-2">
+              <p className="px-2.5 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[#60A5FA]">
+                Monthly
+              </p>
+              {monthlyOptions.map(renderOptionButton)}
+            </div>
+          )}
+
           {archiveOptions.length > 0 && (
-            <div className="mt-2 space-y-1 border-t border-violet-500/[0.14] pt-2">
-              <p className="px-2.5 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A5B4FC]/70">
-                Archives &amp; Months
+            <div className="mt-2 space-y-1 border-t border-violet-500/20 pt-2">
+              <p className="px-2.5 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[#38BDF8]">
+                Archive
               </p>
               {archiveOptions.map(renderOptionButton)}
             </div>
