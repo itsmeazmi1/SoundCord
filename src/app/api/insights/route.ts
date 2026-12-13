@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { enrichTrackChartArtwork } from "@/lib/catalogLookup";
+import {
+  enrichArtistChartImages,
+  enrichTrackChartArtwork,
+} from "@/lib/catalogLookup";
 import { computeMusicTwin, computeServerInsights } from "@/lib/insights";
 import { PUBLIC_MEMBER_SELECT, toMemberSummary } from "@/lib/mappers";
 import { prisma } from "@/lib/prisma";
@@ -43,12 +46,20 @@ export async function GET(req: NextRequest) {
     weekNumber
   );
 
-  if (insights.topTracksChart.length > 0) {
-    insights.topTracksChart = await enrichTrackChartArtwork(
-      insights.topTracksChart
-    );
-    insights.topTrack = insights.topTracksChart[0] ?? null;
-  }
+  await Promise.all([
+    insights.topTracksChart.length > 0
+      ? enrichTrackChartArtwork(insights.topTracksChart).then((tracks) => {
+          insights.topTracksChart = tracks;
+          insights.topTrack = tracks[0] ?? null;
+        })
+      : Promise.resolve(),
+    insights.topArtistsChart.length > 0
+      ? enrichArtistChartImages(insights.topArtistsChart).then((artists) => {
+          insights.topArtistsChart = artists;
+          insights.topArtist = artists[0] ?? null;
+        })
+      : Promise.resolve(),
+  ]);
 
   let twin = null;
   const memberA =

@@ -152,6 +152,7 @@ export function computeServerInsights(
       score: number;
       mentions: number;
       trackPlays: number;
+      imageUrl?: string;
       listeners: ListenerAvatar[];
     }
   >();
@@ -206,14 +207,17 @@ export function computeServerInsights(
 
     // 1. Aggregate Top Artists (#1 = 3 pts, #2 = 2 pts, #3 = 1 pt per member recap)
     const parsedArtists = safeParseJson<TopArtistEntry[]>(r.topArtistsJson, []);
-    const orderedArtistNames: string[] = [];
+    const orderedArtists: Array<{ name: string; imageUrl?: string }> = [];
     const seenArtistsInRecap = new Set<string>();
 
     if (r.topArtist.trim()) {
       const k = normalizeLookupKey(r.topArtist);
       if (k) {
         seenArtistsInRecap.add(k);
-        orderedArtistNames.push(r.topArtist.trim());
+        const matchedImg = parsedArtists.find(
+          (a) => normalizeLookupKey(a.name || "") === k && a.imageUrl
+        )?.imageUrl;
+        orderedArtists.push({ name: r.topArtist.trim(), imageUrl: matchedImg });
       }
     }
     for (const a of parsedArtists) {
@@ -221,10 +225,12 @@ export function computeServerInsights(
       const k = normalizeLookupKey(name || "");
       if (!name || !k || seenArtistsInRecap.has(k)) continue;
       seenArtistsInRecap.add(k);
-      orderedArtistNames.push(name);
+      orderedArtists.push({ name, imageUrl: a.imageUrl });
     }
+    const orderedArtistNames = orderedArtists.map((a) => a.name);
 
-    orderedArtistNames.slice(0, 3).forEach((name, idx) => {
+    orderedArtists.slice(0, 3).forEach((artistEntry, idx) => {
+      const name = artistEntry.name;
       const key = normalizeLookupKey(name);
       if (!key) return;
       const pts = idx === 0 ? 3 : idx === 1 ? 2 : 1;
@@ -233,8 +239,12 @@ export function computeServerInsights(
         score: 0,
         mentions: 0,
         trackPlays: 0,
+        imageUrl: artistEntry.imageUrl,
         listeners: [],
       };
+      if (!existing.imageUrl && artistEntry.imageUrl) {
+        existing.imageUrl = artistEntry.imageUrl;
+      }
       existing.score += pts;
       existing.mentions += 1;
       pushUniqueListener(existing.listeners, r.member);
@@ -364,6 +374,7 @@ export function computeServerInsights(
       score: entry.score,
       mentions: entry.mentions,
       trackPlays: artistTrackPlays.get(key) ?? 0,
+      ...(entry.imageUrl ? { imageUrl: entry.imageUrl } : {}),
       listeners: entry.listeners,
     }))
     .sort(

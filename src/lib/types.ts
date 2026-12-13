@@ -158,6 +158,7 @@ export interface ServerArtistRank {
   score: number;
   mentions: number;
   trackPlays: number;
+  imageUrl?: string;
   listeners: ListenerAvatar[];
 }
 

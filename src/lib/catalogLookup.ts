@@ -437,6 +437,99 @@ export async function resolveTrackViaCatalog(
 }
 
 const trackArtworkCache = new Map<string, string | null>();
+const artistImageCache = new Map<string, string | null>();
+
+interface DeezerArtistSearchItem {
+  name?: string;
+  picture_medium?: string;
+  picture_big?: string;
+  nb_fan?: number;
+}
+
+export async function lookupArtistImageUrl(
+  artistName: string
+): Promise<string | undefined> {
+  const cleanName = cleanArtistForLookup(artistName);
+  const normTarget = normalizeForMatch(cleanName);
+  if (!normTarget) return undefined;
+
+  if (artistImageCache.has(normTarget)) {
+    return artistImageCache.get(normTarget) || undefined;
+  }
+
+  let resolvedUrl: string | undefined;
+
+  try {
+    const dzRes = await fetch(
+      `https://api.deezer.com/search/artist?q=${encodeURIComponent(
+        cleanName
+      )}&limit=6`,
+      { signal: AbortSignal.timeout(4500) }
+    );
+    if (dzRes.ok) {
+      const dzData = (await dzRes.json()) as { data?: DeezerArtistSearchItem[] };
+      const artists = (dzData.data ?? []).filter(
+        (a) => a.name && (a.picture_big || a.picture_medium)
+      );
+      const exact = artists.find(
+        (a) => normalizeForMatch(a.name!) === normTarget
+      );
+      const partial = artists.find((a) => {
+        const normItem = normalizeForMatch(a.name!);
+        return normItem.includes(normTarget) || normTarget.includes(normItem);
+      });
+      const picked = exact || partial;
+      resolvedUrl = picked?.picture_big || picked?.picture_medium;
+    }
+  } catch {
+    // fallback below
+  }
+
+  if (!resolvedUrl) {
+    try {
+      const itunesRes = await fetch(
+        `https://itunes.apple.com/search?term=${encodeURIComponent(
+          cleanName
+        )}&entity=album&attribute=artistTerm&limit=4`,
+        { signal: AbortSignal.timeout(4500) }
+      );
+      if (itunesRes.ok) {
+        const itData = (await itunesRes.json()) as { results?: ItunesResultItem[] };
+        const items = (itData.results ?? []).filter((r) => r.artworkUrl100);
+        const match =
+          items.find((r) => {
+            const normArt = normalizeForMatch(r.artistName || "");
+            return (
+              normArt === normTarget ||
+              normArt.includes(normTarget) ||
+              normTarget.includes(normArt)
+            );
+          }) ?? items[0];
+        resolvedUrl = upscaleItunesArtwork(match?.artworkUrl100);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (artistImageCache.size > 500) {
+    artistImageCache.clear();
+  }
+  artistImageCache.set(normTarget, resolvedUrl ?? null);
+  return resolvedUrl;
+}
+
+export async function enrichArtistChartImages<
+  T extends { name: string; imageUrl?: string },
+>(artists: T[]): Promise<T[]> {
+  return Promise.all(
+    artists.map(async (artist) => {
+      if (artist.imageUrl) return artist;
+      const imageUrl = await lookupArtistImageUrl(artist.name);
+      return imageUrl ? { ...artist, imageUrl } : artist;
+    })
+  );
+}
 
 function upscaleItunesArtwork(url?: string): string | undefined {
   if (!url) return undefined;
