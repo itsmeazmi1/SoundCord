@@ -599,7 +599,7 @@ export default function LeaderboardsPage() {
                               </div>
 
                               <div className="min-w-0">
-                                <p className="truncate text-sm font-extrabold text-[#F8FAFC]">
+                                <p className="line-clamp-2 break-words text-sm font-extrabold leading-snug text-[#F8FAFC]">
                                   {track.title}
                                 </p>
                                 <p className="truncate text-xs text-[#CBD5E1]">

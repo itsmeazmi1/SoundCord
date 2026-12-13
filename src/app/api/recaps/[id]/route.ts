@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionMember } from "@/lib/auth";
 import { PUBLIC_MEMBER_SELECT, toRecapDTO } from "@/lib/mappers";
 import { prisma } from "@/lib/prisma";
+import { enrichRecapsWithCatalog } from "@/lib/recapEnricher";
 
 const RECAP_INCLUDE = {
   member: {
@@ -40,7 +41,11 @@ export async function GET(
     return NextResponse.json({ error: "Recap not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ recap: toRecapDTO(recap, sessionMember?.id) });
+  const [enriched] = await enrichRecapsWithCatalog([
+    toRecapDTO(recap, sessionMember?.id),
+  ]);
+
+  return NextResponse.json({ recap: enriched });
 }
 
 export async function PATCH(

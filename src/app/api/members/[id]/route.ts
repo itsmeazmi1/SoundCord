@@ -5,6 +5,7 @@ import { computeDeduplicatedMemberMinutes, safeParseJson } from "@/lib/insights"
 import { PUBLIC_MEMBER_SELECT, toMemberSummary, toRecapDTO } from "@/lib/mappers";
 import { cleanNameHex, resolveNameFont } from "@/lib/nameStyle";
 import { prisma } from "@/lib/prisma";
+import { enrichRecapsWithCatalog } from "@/lib/recapEnricher";
 import type { FavAlbum, FavArtist, FavSong, SocialLinks } from "@/lib/types";
 
 function cleanUrl(raw: unknown): string | undefined {
@@ -154,7 +155,9 @@ export async function GET(
         reactionsReceived,
       },
       badges,
-      recaps: member.recaps.map((r) => toRecapDTO(r, sessionMember?.id)),
+      recaps: await enrichRecapsWithCatalog(
+        member.recaps.map((r) => toRecapDTO(r, sessionMember?.id))
+      ),
     },
   });
 }

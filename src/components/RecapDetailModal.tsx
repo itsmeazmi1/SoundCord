@@ -262,20 +262,24 @@ export function RecapDetailModal({
                       key={`${t.title}-${idx}`}
                       className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs"
                     >
-                      <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
                         {t.artworkUrl ? (
                           <img
                             src={t.artworkUrl}
                             alt={t.title}
-                            className="h-6 w-6 shrink-0 rounded object-cover ring-1 ring-white/10"
+                            className="h-7 w-7 shrink-0 rounded object-cover ring-1 ring-white/15"
                           />
-                        ) : null}
-                        <div className="min-w-0">
-                          <span className="block truncate font-medium text-zinc-100">
+                        ) : (
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-white/[0.06] ring-1 ring-white/10">
+                            <Disc3 className="h-3.5 w-3.5 text-zinc-400" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <span className="block break-words font-medium leading-snug text-zinc-100">
                             {idx + 1}. {t.title}
                           </span>
                           {t.artist && (
-                            <span className="block truncate text-[11px] text-zinc-400">
+                            <span className="block break-words text-[11px] text-zinc-400">
                               {t.artist}
                             </span>
                           )}

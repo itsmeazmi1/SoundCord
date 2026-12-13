@@ -60,6 +60,19 @@ function normalizeForMatch(value: string): string {
     .trim();
 }
 
+function stripTruncatedFeatureAndParens(value: string): string {
+  return stripEllipsis(value)
+    .replace(/\s*[\(\[](?:feat\.?|ft\.?|with)\b[^\)\]]*[\)\]]/gi, "")
+    .replace(/\s*[\(\[][^\)\]]*$/g, "")
+    .replace(/\s+(?:feat(?:ur(?:ing)?)?|ft\.?|with)\b.*$/gi, "")
+    .replace(/[,&\s-]+$/g, "")
+    .trim();
+}
+
+function cleanArtistForLookup(value: string): string {
+  return stripEllipsis(value).replace(/[,&\s]+$/g, "").trim();
+}
+
 interface ItunesResultItem {
   trackName?: string;
   artistName?: string;
@@ -198,17 +211,21 @@ export async function resolveTrackViaCatalog(
   );
 
   const cleanTitle = stripEllipsis(rawTitle);
-  const cleanArtistRaw = stripEllipsis(rawArtist);
+  const baseTitle = stripTruncatedFeatureAndParens(cleanTitle);
+  const cleanArtistRaw = cleanArtistForLookup(rawArtist);
   const artistParts = cleanArtistRaw
     .split(",")
-    .map((s) => stripEllipsis(s))
+    .map((s) => cleanArtistForLookup(s))
     .filter(Boolean);
-  const primaryArtist = artistParts[0] || "";
+  const primaryArtist =
+    cleanArtistForLookup(
+      cleanArtistRaw.split(/\s*(?:,|&|feat\.?|ft\.?|x)\s*/i)[0] || cleanArtistRaw
+    ) || artistParts[0] || "";
 
-  if (!wasTruncated || (!cleanTitle && !primaryArtist)) {
+  if (!wasTruncated || (!cleanTitle && !baseTitle && !primaryArtist)) {
     const artworkUrl =
-      cleanTitle && primaryArtist
-        ? await lookupTrackArtworkUrl(cleanTitle, primaryArtist)
+      (baseTitle || cleanTitle) && primaryArtist
+        ? await lookupTrackArtworkUrl(baseTitle || cleanTitle, primaryArtist)
         : undefined;
     return {
       rawTitle,
@@ -222,28 +239,53 @@ export async function resolveTrackViaCatalog(
     };
   }
 
-  const searchTerm = [cleanTitle, primaryArtist].filter(Boolean).join(" ");
-  const [itunesCandidates, mbCandidates] = await Promise.all([
-    queryItunesCatalog(searchTerm),
-    queryMusicBrainzCatalog(cleanTitle, primaryArtist),
-  ]);
+  const queryTitles = Array.from(
+    new Set(
+      [
+        cleanTitle,
+        baseTitle,
+        baseTitle && baseTitle.split(/\s+/).length >= 3 && baseTitle === cleanTitle
+          ? baseTitle.replace(/\s+\S+$/, "").trim()
+          : "",
+      ].filter(Boolean)
+    )
+  ).slice(0, 2);
 
-  const combined = [...itunesCandidates, ...mbCandidates].map((c) => ({
-    ...c,
-    score: scoreMatch(c, cleanTitle, artistParts),
-  }));
+  const searchTerms = queryTitles.map((qt) =>
+    [qt, primaryArtist].filter(Boolean).join(" ")
+  );
 
-  // Deduplicate by normalized title + artist, keeping highest-scored entry
+  const searchPromises = [
+    ...searchTerms.map((term) => queryItunesCatalog(term)),
+    ...searchTerms.map((term) => queryDeezerCatalog(term)),
+    queryMusicBrainzCatalog(baseTitle || cleanTitle, primaryArtist),
+  ];
+
+  const candidateBatches = await Promise.all(searchPromises);
+  const allCandidates = candidateBatches.flat();
+
+  const combined = allCandidates.map((c) => {
+    const s1 = cleanTitle ? scoreMatch(c, cleanTitle, artistParts) : 0;
+    const s2 = baseTitle ? scoreMatch(c, baseTitle, artistParts) : 0;
+    return {
+      ...c,
+      score: Math.max(s1, s2),
+    };
+  });
+
+  // Deduplicate by normalized title + artist, keeping highest-scored entry (prefer entries with artwork)
   const deduped = new Map<string, CatalogMatch>();
-  for (const cand of combined.sort((a, b) => b.score - a.score)) {
+  for (const cand of combined.sort(
+    (a, b) => b.score - a.score || (b.artworkUrl ? 1 : 0) - (a.artworkUrl ? 1 : 0)
+  )) {
     const key = `${normalizeForMatch(cand.title)}::${normalizeForMatch(cand.artist)}`;
     if (!deduped.has(key)) {
       deduped.set(key, cand);
     }
   }
 
-  const normCleanTitle = normalizeForMatch(cleanTitle);
-  const minScore = normCleanTitle.length >= 4 ? 65 : 40;
+  const normBase = normalizeForMatch(baseTitle || cleanTitle);
+  const minScore = normBase.length >= 4 ? 58 : 40;
 
   const top3 = Array.from(deduped.values())
     .filter((c) => c.score >= minScore)
@@ -251,13 +293,28 @@ export async function resolveTrackViaCatalog(
     .slice(0, 3);
 
   const best = top3[0];
+  let artworkUrl = upscaleItunesArtwork(
+    best?.artworkUrl || top3.find((m) => m.artworkUrl)?.artworkUrl
+  );
+  if (!artworkUrl && best) {
+    artworkUrl = await lookupTrackArtworkUrl(best.title, best.artist);
+  } else if (!artworkUrl && baseTitle) {
+    artworkUrl = await lookupTrackArtworkUrl(baseTitle, primaryArtist);
+  }
+
+  const artistWasTruncated = isTruncatedText(rawArtist) || /[,&\s]$/.test(rawArtist.trim());
+
   return {
     rawTitle,
     rawArtist,
     playCount: input.playCount,
     resolvedTitle: best ? best.title : rawTitle,
-    resolvedArtist: best ? best.artist : cleanArtistRaw,
-    artworkUrl: upscaleItunesArtwork(best?.artworkUrl),
+    resolvedArtist: best
+      ? artistWasTruncated || !cleanArtistRaw
+        ? best.artist
+        : cleanArtistRaw
+      : cleanArtistRaw || rawArtist,
+    artworkUrl,
     wasTruncated,
     matches: top3,
   };
@@ -268,10 +325,6 @@ const trackArtworkCache = new Map<string, string | null>();
 function upscaleItunesArtwork(url?: string): string | undefined {
   if (!url) return undefined;
   return url.replace(/\/\d+x\d+bb\./, "/300x300bb.");
-}
-
-function stripParentheticalCredits(value: string): string {
-  return value.replace(/\s*\((?:feat\.?|ft\.?|with).*?\)/gi, "").trim();
 }
 
 interface DeezerTrackItem {
@@ -324,8 +377,11 @@ export async function lookupTrackArtworkUrl(
   title: string,
   artist: string
 ): Promise<string | undefined> {
-  const cleanTitle = stripParentheticalCredits(stripEllipsis(title));
-  const primaryArtist = (artist.split(/\s*(?:,|&|feat\.?|ft\.?|x)\s*/i)[0] || artist).trim();
+  const cleanTitle = stripTruncatedFeatureAndParens(title);
+  const cleanArtist = cleanArtistForLookup(artist);
+  const primaryArtist = (
+    cleanArtist.split(/\s*(?:,|&|feat\.?|ft\.?|x)\s*/i)[0] || cleanArtist
+  ).trim();
   if (!cleanTitle) return undefined;
 
   const cacheKey = `${normalizeForMatch(cleanTitle)}::${normalizeForMatch(primaryArtist)}`;
@@ -334,18 +390,33 @@ export async function lookupTrackArtworkUrl(
   }
 
   const term = [cleanTitle, primaryArtist].filter(Boolean).join(" ");
-  const itunesCandidates = await queryItunesCatalog(term);
+  const [itunesCandidates, deezerCandidates] = await Promise.all([
+    queryItunesCatalog(term),
+    queryDeezerCatalog(term),
+  ]);
+
   let resolvedUrl = upscaleItunesArtwork(
     pickBestArtworkMatch(itunesCandidates, cleanTitle, primaryArtist)
   );
-
   if (!resolvedUrl) {
-    const deezerCandidates = await queryDeezerCatalog(term);
     resolvedUrl = pickBestArtworkMatch(
       deezerCandidates,
       cleanTitle,
       primaryArtist
     );
+  }
+
+  // Secondary title-only check when combined artist/feature string hurt search recall
+  if (!resolvedUrl && primaryArtist && normalizeForMatch(cleanTitle).length >= 5) {
+    const [itunesTitleOnly, deezerTitleOnly] = await Promise.all([
+      queryItunesCatalog(cleanTitle),
+      queryDeezerCatalog(cleanTitle),
+    ]);
+    resolvedUrl =
+      upscaleItunesArtwork(
+        pickBestArtworkMatch(itunesTitleOnly, cleanTitle, primaryArtist)
+      ) ||
+      pickBestArtworkMatch(deezerTitleOnly, cleanTitle, primaryArtist);
   }
 
   if (trackArtworkCache.size > 500) {
@@ -360,9 +431,41 @@ export async function enrichTrackChartArtwork<
 >(tracks: T[]): Promise<T[]> {
   return Promise.all(
     tracks.map(async (track) => {
-      if (track.artworkUrl) return track;
-      const artworkUrl = await lookupTrackArtworkUrl(track.title, track.artist);
-      return artworkUrl ? { ...track, artworkUrl } : track;
+      let nextTitle = track.title;
+      let nextArtist = track.artist;
+      let nextArtwork = track.artworkUrl;
+
+      if (isTruncatedText(track.title) || isTruncatedText(track.artist)) {
+        const resolved = await resolveTrackViaCatalog({
+          rawTitle: track.title,
+          rawArtist: track.artist,
+          truncated: true,
+        });
+        if (resolved.resolvedTitle && !isTruncatedText(resolved.resolvedTitle)) {
+          nextTitle = resolved.resolvedTitle;
+        }
+        if (
+          isTruncatedText(track.artist) &&
+          resolved.resolvedArtist &&
+          !isTruncatedText(resolved.resolvedArtist)
+        ) {
+          nextArtist = resolved.resolvedArtist;
+        }
+        if (!nextArtwork && resolved.artworkUrl) {
+          nextArtwork = resolved.artworkUrl;
+        }
+      }
+
+      if (!nextArtwork) {
+        nextArtwork = await lookupTrackArtworkUrl(nextTitle, nextArtist);
+      }
+
+      return {
+        ...track,
+        title: nextTitle,
+        artist: nextArtist,
+        ...(nextArtwork ? { artworkUrl: nextArtwork } : {}),
+      };
     })
   );
 }

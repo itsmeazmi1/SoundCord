@@ -317,7 +317,7 @@ export function RecapCard({
             <span className={`block text-[10px] font-semibold uppercase tracking-wider ${theme.accentSoft}`}>
               Top Track
             </span>
-            <span className="block truncate font-semibold text-[#CBD5E1]">
+            <span className="line-clamp-2 break-words font-semibold leading-snug text-[#CBD5E1]">
               {recap.topTrack}
             </span>
           </div>
@@ -384,26 +384,36 @@ export function RecapCard({
             {visibleTracks.map((t, idx) => (
               <div
                 key={`${t.title}-${idx}`}
-                className="flex items-center justify-between gap-2 text-[11px]"
+                className="flex items-center justify-between gap-2.5 py-0.5 text-[11px]"
               >
-                <span className="flex min-w-0 items-center gap-1.5 text-[#F8FAFC]">
-                  <span className={`font-telemetry shrink-0 ${theme.accentSoft}`}>
+                <div className="flex min-w-0 flex-1 items-center gap-2 text-[#F8FAFC]">
+                  <span className={`font-telemetry w-3.5 shrink-0 ${theme.accentSoft}`}>
                     {idx + 1}.
                   </span>
-                  {isSpotifyStats && t.artworkUrl ? (
+                  {t.artworkUrl ? (
                     <img
                       src={t.artworkUrl}
                       alt={t.title}
-                      className="h-4 w-4 shrink-0 rounded object-cover ring-1 ring-white/20"
+                      className="h-6 w-6 shrink-0 rounded object-cover ring-1 ring-white/20"
                     />
-                  ) : null}
-                  <span className="truncate">
-                    {t.title}
+                  ) : (
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border ${theme.chip}`}
+                    >
+                      <Disc3 className={`h-3 w-3 ${theme.icon}`} />
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 break-words font-medium leading-snug text-[#F8FAFC]">
+                      {t.title}
+                    </p>
                     {t.artist ? (
-                      <span className="text-[#CBD5E1]/65"> • {t.artist}</span>
+                      <p className="truncate text-[10px] text-[#CBD5E1]/70">
+                        {t.artist}
+                      </p>
                     ) : null}
-                  </span>
-                </span>
+                  </div>
+                </div>
                 {!isSpotifyStats && typeof t.streams === "number" && t.streams > 0 ? (
                   <span className={`font-telemetry shrink-0 ${theme.accentText}`}>
                     {t.streams.toLocaleString()} {t.streams === 1 ? "time" : "times"}

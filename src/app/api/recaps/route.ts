@@ -4,6 +4,10 @@ import { sendRecapDiscordWebhook } from "@/lib/discordWebhook";
 import { PUBLIC_MEMBER_SELECT, toRecapDTO } from "@/lib/mappers";
 import { prisma } from "@/lib/prisma";
 import {
+  enrichRecapsWithCatalog,
+  enrichTopTracksList,
+} from "@/lib/recapEnricher";
+import {
   checkWeekUnlockStatus,
   getCalendarWeeksForMonth,
   getCurrentCalendarWeek,
@@ -62,7 +66,9 @@ export async function GET(req: NextRequest) {
     }),
   ]);
 
-  let recaps = rows.map((r) => toRecapDTO(r, sessionMember?.id));
+  let recaps = await enrichRecapsWithCatalog(
+    rows.map((r) => toRecapDTO(r, sessionMember?.id))
+  );
 
   if (weekNumberParam && weekNumberParam !== "all") {
     const targetWeekNum = Number(weekNumberParam);
@@ -198,7 +204,7 @@ export async function POST(req: NextRequest) {
               : { name: topArtist, minutes: Math.round(totalMinutes * 0.35) },
           ];
 
-    const topTracks =
+    const initialTopTracks =
       rawTracks.length > 0
         ? rawTracks
             .filter((t) => t.title?.trim())
@@ -215,6 +221,15 @@ export async function POST(req: NextRequest) {
             }))
         : [{ title: topTrack, artist: topArtist }];
 
+    const { tracks: topTracks } = await enrichTopTracksList(
+      initialTopTracks,
+      topArtist
+    );
+    const resolvedTopTrack =
+      topTracks[0]?.title && !/(\.{2,}|…)$/.test(topTracks[0].title) && /(\.{2,}|…)$/.test(topTrack)
+        ? topTracks[0].title
+        : topTrack;
+
     const genres = Array.isArray(body.genres) && body.genres.length > 0
       ? body.genres
       : [topGenre];
@@ -228,7 +243,7 @@ export async function POST(req: NextRequest) {
         monthYear,
         imageUrl: body.imageUrl || null,
         topArtist,
-        topTrack,
+        topTrack: resolvedTopTrack,
         topGenre,
         totalMinutes,
         totalStreams,
