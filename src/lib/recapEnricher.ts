@@ -4,8 +4,9 @@ import {
   matchTrackAgainstCandidateArtists,
   resolveTrackViaCatalog,
 } from "./catalogLookup";
+import { scanRecapFromImageUrl } from "./geminiScan";
 import { prisma } from "./prisma";
-import type { RecapDTO, TopTrackEntry } from "./types";
+import type { RecapDTO, TopArtistEntry, TopTrackEntry } from "./types";
 
 const recentlyCheckedRecaps = new Map<string, number>();
 const RECHECK_TTL_MS = 10 * 60 * 1000;
@@ -156,8 +157,14 @@ export async function enrichRecapsWithCatalog(
             ).length
           : 0;
       const needsSpotifyReverify = repeatedTopArtistCount >= 2;
+      const needsImageBackfill =
+        Boolean(recap.imageUrl) &&
+        Boolean(process.env.GEMINI_API_KEY?.trim()) &&
+        (recap.totalMinutes <= 0 ||
+          (recap.platform === "tunesimo" && recap.totalStreams <= 0));
 
       const needsTrackWork =
+        needsImageBackfill ||
         needsSpotifyReverify ||
         recap.topTracks.some((t) => {
           if (isSpotifyStats) {
@@ -183,26 +190,102 @@ export async function enrichRecapsWithCatalog(
       recentlyCheckedRecaps.set(recap.id, now);
 
       try {
-        const candidateArtists = recap.topArtists.map((a) => a.name);
+        let workingRecap: RecapDTO = recap;
+        let healedFromImage = false;
+
+        if (needsImageBackfill && recap.imageUrl) {
+          const apiKey = process.env.GEMINI_API_KEY!.trim();
+          const sr = await scanRecapFromImageUrl(recap.imageUrl, apiKey);
+          if (sr) {
+            const nextMinutes =
+              recap.totalMinutes <= 0 && sr.minutesPlayed
+                ? sr.minutesPlayed
+                : recap.totalMinutes;
+            const nextStreams =
+              recap.platform === "tunesimo" &&
+              recap.totalStreams <= 0 &&
+              sr.tracksPlayed
+                ? sr.tracksPlayed
+                : recap.totalStreams;
+            const nextTopArtists: TopArtistEntry[] =
+              sr.topArtists.length > recap.topArtists.length
+                ? sr.topArtists.map((a, idx) => ({
+                    name: a.name,
+                    ...(isSpotifyStats
+                      ? {}
+                      : {
+                          minutes: Math.max(
+                            60,
+                            Math.round(
+                              (nextMinutes || 1000) * Math.max(0.08, 0.35 - idx * 0.06)
+                            )
+                          ),
+                        }),
+                  }))
+                : recap.topArtists;
+            const nextTopTracks: TopTrackEntry[] =
+              sr.topTracks.length > recap.topTracks.length
+                ? sr.topTracks.map((t) => ({
+                    title: t.resolvedTitle,
+                    artist: isSpotifyStats
+                      ? t.resolvedArtist || ""
+                      : t.resolvedArtist || sr.topArtists[0]?.name || recap.topArtist,
+                    ...(!isSpotifyStats && typeof t.playCount === "number" && t.playCount > 0
+                      ? { streams: t.playCount }
+                      : {}),
+                    ...(t.artworkUrl || t.matches[0]?.artworkUrl
+                      ? { artworkUrl: t.artworkUrl || t.matches[0]?.artworkUrl }
+                      : {}),
+                  }))
+                : recap.topTracks;
+            const nextGenres =
+              recap.genres.length <= 1 && (sr.genres?.length ?? 0) > 1
+                ? sr.genres!
+                : recap.genres;
+            const nextTopGenre = recap.topGenre || sr.topGenre || nextGenres[0] || "Pop";
+
+            if (
+              nextMinutes !== recap.totalMinutes ||
+              nextStreams !== recap.totalStreams ||
+              nextTopArtists.length !== recap.topArtists.length ||
+              nextTopTracks.length !== recap.topTracks.length
+            ) {
+              healedFromImage = true;
+              workingRecap = {
+                ...recap,
+                totalMinutes: nextMinutes,
+                totalStreams: nextStreams,
+                topArtists: nextTopArtists,
+                topTracks: nextTopTracks,
+                topArtist: nextTopArtists[0]?.name || recap.topArtist,
+                topTrack: nextTopTracks[0]?.title || recap.topTrack,
+                topGenre: nextTopGenre,
+                genres: nextGenres,
+              };
+            }
+          }
+        }
+
+        const candidateArtists = workingRecap.topArtists.map((a) => a.name);
         const { tracks, changed } = await enrichTopTracksList(
-          recap.topTracks,
-          recap.topArtist,
+          workingRecap.topTracks,
+          workingRecap.topArtist,
           {
-            platform: recap.platform,
+            platform: workingRecap.platform,
             candidateArtists,
           }
         );
 
-        let nextTopTrack = recap.topTrack;
+        let nextTopTrack = workingRecap.topTrack;
         if (
           tracks[0]?.title &&
           !isTruncatedText(tracks[0].title) &&
-          isTruncatedText(recap.topTrack)
+          isTruncatedText(workingRecap.topTrack)
         ) {
           nextTopTrack = tracks[0].title;
         }
 
-        if (changed || nextTopTrack !== recap.topTrack) {
+        if (healedFromImage || changed || nextTopTrack !== workingRecap.topTrack) {
           const cleanStoredTracks = tracks.map((track) => ({
             title: track.title,
             artist: track.artist,
@@ -214,6 +297,16 @@ export async function enrichRecapsWithCatalog(
             .update({
               where: { id: recap.id },
               data: {
+                ...(healedFromImage
+                  ? {
+                      totalMinutes: workingRecap.totalMinutes,
+                      totalStreams: workingRecap.totalStreams,
+                      topArtist: workingRecap.topArtist,
+                      topGenre: workingRecap.topGenre,
+                      topArtistsJson: JSON.stringify(workingRecap.topArtists),
+                      genresJson: JSON.stringify(workingRecap.genres),
+                    }
+                  : {}),
                 topTracksJson: JSON.stringify(cleanStoredTracks),
                 ...(nextTopTrack !== recap.topTrack
                   ? { topTrack: nextTopTrack }
@@ -223,7 +316,7 @@ export async function enrichRecapsWithCatalog(
             .catch(() => {});
 
           return {
-            ...recap,
+            ...workingRecap,
             topTrack: nextTopTrack,
             topTracks: cleanStoredTracks,
           };
