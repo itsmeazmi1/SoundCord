@@ -89,9 +89,11 @@ export function AppShell({
             <Link href="/" className="group flex min-w-0 items-center gap-2.5 sm:gap-3">
               <RecapPiumBrandMark className="h-8 w-8 transition group-hover:scale-105 sm:h-9 sm:w-9" />
               <div className="min-w-0">
-                <span className="font-headline block truncate text-base tracking-tight text-[#F8FAFC] sm:text-lg">
-                  Recappium
-                </span>
+                <img
+                  src="/copiums-home-logo.png"
+                  alt="Copium's Home"
+                  className="h-6 w-auto max-w-[140px] object-contain drop-shadow-[0_0_10px_rgba(139,92,246,0.45)] transition group-hover:brightness-110 sm:h-7 sm:max-w-[165px]"
+                />
                 <span className="font-telemetry block truncate text-[10px] font-medium text-[#A5B4FC]">
                   #music-recaps
                 </span>
