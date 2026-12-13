@@ -424,6 +424,10 @@ export async function GET(req: NextRequest) {
           artworkUrl: upscaleArtwork(r.artworkUrl100 || r.artworkUrl60),
           previewUrl: r.previewUrl,
           genre: r.primaryGenreName,
+          durationSec:
+            typeof r.trackTimeMillis === "number" && r.trackTimeMillis > 0
+              ? Math.max(30, Math.round(r.trackTimeMillis / 1000))
+              : undefined,
         }));
       return NextResponse.json({ results });
     }

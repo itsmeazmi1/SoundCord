@@ -37,6 +37,11 @@ import type {
   MusicTwinResult,
   RecapDTO,
 } from "@/lib/types";
+import {
+  formatClipWindow,
+  loadYoutubeIframeApi,
+  type YTPlayerInstance,
+} from "@/lib/youtube";
 
 export function MemberProfileView({
   idOrDiscordId,
@@ -56,10 +61,42 @@ export function MemberProfileView({
   const [twinResult, setTwinResult] = useState<MusicTwinResult | null>(null);
   const [twinLoading, setTwinLoading] = useState(false);
 
-  // 30-second Profile Anthem preview player
+  // Profile Anthem clip player (YouTube slice + iTunes preview fallback)
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ytHostRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
+  const ytReadyRef = useRef(false);
+  const [ytPlaybackError, setYtPlaybackError] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioProgress, setAudioProgress] = useState(0);
+  const anthemClipRef = useRef({
+    youtubeId: null as string | null,
+    clipStart: 0,
+    clipLength: 30,
+    previewUrl: undefined as string | undefined,
+  });
+
+  const favSongYoutubeId =
+    profile?.favSong?.youtubeId ?? profile?.favoriteSongYoutubeId ?? null;
+  const favSongDurationSec =
+    profile?.favSong?.durationSec ?? profile?.favoriteSongDurationSec ?? 240;
+  const favSongClipLength = Math.min(
+    30,
+    Math.max(5, profile?.favSong?.clipLength ?? profile?.favoriteSongClipLength ?? 30)
+  );
+  const favSongClipStart = Math.max(
+    0,
+    Math.min(
+      profile?.favSong?.clipStart ?? profile?.favoriteSongClipStart ?? 0,
+      Math.max(0, favSongDurationSec - favSongClipLength)
+    )
+  );
+  anthemClipRef.current = {
+    youtubeId: favSongYoutubeId,
+    clipStart: favSongClipStart,
+    clipLength: favSongClipLength,
+    previewUrl: profile?.favSong?.previewUrl,
+  };
 
   const fetchProfile = useCallback(async () => {
     setLoading(true);
@@ -83,24 +120,75 @@ export function MemberProfileView({
     fetchProfile();
   }, [fetchProfile]);
 
-  // Stop audio preview on unmount or song change
+  // Stop audio / YouTube clip player on unmount or song change
   useEffect(() => {
+    setIsPlaying(false);
+    setAudioProgress(0);
+    setYtPlaybackError(false);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (ytPlayerRef.current) {
+      try {
+        ytPlayerRef.current.destroy();
+      } catch {
+        // Ignore teardown error
+      }
+      ytPlayerRef.current = null;
+      ytReadyRef.current = false;
+    }
+
     return () => {
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
       }
+      if (ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch {
+          // Ignore teardown error
+        }
+        ytPlayerRef.current = null;
+        ytReadyRef.current = false;
+      }
     };
-  }, [profile?.favSong?.previewUrl]);
+  }, [
+    favSongYoutubeId,
+    favSongClipStart,
+    favSongClipLength,
+    profile?.favSong?.previewUrl,
+  ]);
 
+  // Poll YouTube clip playback progress & loop exact slice
   useEffect(() => {
-    setIsPlaying(false);
-    setAudioProgress(0);
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-  }, [profile?.favSong?.previewUrl]);
+    if (!isPlaying || !favSongYoutubeId || ytPlaybackError) return;
+
+    const timer = window.setInterval(() => {
+      const player = ytPlayerRef.current;
+      if (!player || !ytReadyRef.current) return;
+      try {
+        const { clipStart, clipLength } = anthemClipRef.current;
+        const cur = player.getCurrentTime();
+        const end = clipStart + clipLength;
+        if (cur >= end - 0.15 || cur < clipStart - 1) {
+          player.seekTo(clipStart, true);
+          setAudioProgress(0);
+        } else {
+          const pct = Math.max(
+            0,
+            Math.min(100, Math.round(((cur - clipStart) / clipLength) * 100))
+          );
+          setAudioProgress(pct);
+        }
+      } catch {
+        // Ignore transient polling issue
+      }
+    }, 180);
+
+    return () => window.clearInterval(timer);
+  }, [isPlaying, favSongYoutubeId, ytPlaybackError]);
 
   // Load members & Taste Match %
   useEffect(() => {
@@ -151,9 +239,12 @@ export function MemberProfileView({
     };
   }, [profile, compareWithId]);
 
-  const toggleAnthemPlay = () => {
-    const previewUrl = profile?.favSong?.previewUrl;
-    if (!previewUrl) return;
+  const playFallbackItunesAudio = useCallback(() => {
+    const previewUrl = anthemClipRef.current.previewUrl;
+    if (!previewUrl) {
+      setIsPlaying(false);
+      return;
+    }
 
     if (!audioRef.current) {
       const audio = new Audio(previewUrl);
@@ -170,14 +261,106 @@ export function MemberProfileView({
       audioRef.current = audio;
     }
 
+    audioRef.current
+      .play()
+      .then(() => setIsPlaying(true))
+      .catch(() => setIsPlaying(false));
+  }, []);
+
+  const toggleAnthemPlay = async () => {
+    const useYoutube = Boolean(favSongYoutubeId && !ytPlaybackError);
+
     if (isPlaying) {
-      audioRef.current.pause();
+      if (ytPlayerRef.current && ytReadyRef.current) {
+        try {
+          ytPlayerRef.current.pauseVideo();
+        } catch {
+          // Ignore
+        }
+      }
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
       setIsPlaying(false);
-    } else {
-      audioRef.current
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => setIsPlaying(false));
+      return;
+    }
+
+    if (!useYoutube) {
+      playFallbackItunesAudio();
+      return;
+    }
+
+    if (ytPlayerRef.current && ytReadyRef.current) {
+      try {
+        ytPlayerRef.current.seekTo(favSongClipStart, true);
+        ytPlayerRef.current.playVideo();
+        setIsPlaying(true);
+        return;
+      } catch {
+        // Re-init below
+      }
+    }
+
+    try {
+      const YT = await loadYoutubeIframeApi();
+      if (!ytHostRef.current || !favSongYoutubeId) {
+        playFallbackItunesAudio();
+        return;
+      }
+
+      if (ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch {
+          // Ignore
+        }
+        ytPlayerRef.current = null;
+        ytReadyRef.current = false;
+      }
+
+      const mount = document.createElement("div");
+      ytHostRef.current.innerHTML = "";
+      ytHostRef.current.appendChild(mount);
+
+      setIsPlaying(true);
+      ytPlayerRef.current = new YT.Player(mount, {
+        height: "1",
+        width: "1",
+        videoId: favSongYoutubeId,
+        playerVars: {
+          autoplay: 1,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          modestbranding: 1,
+          rel: 0,
+          start: favSongClipStart,
+          playsinline: 1,
+        },
+        events: {
+          onReady: (ev) => {
+            ytReadyRef.current = true;
+            ev.target.setVolume(80);
+            ev.target.seekTo(anthemClipRef.current.clipStart, true);
+            ev.target.playVideo();
+            setIsPlaying(true);
+          },
+          onStateChange: (ev) => {
+            if (ev.data === YT.PlayerState?.ENDED) {
+              ev.target.seekTo(anthemClipRef.current.clipStart, true);
+              ev.target.playVideo();
+            }
+          },
+          onError: () => {
+            setYtPlaybackError(true);
+            setIsPlaying(false);
+            playFallbackItunesAudio();
+          },
+        },
+      });
+    } catch {
+      setYtPlaybackError(true);
+      playFallbackItunesAudio();
     }
   };
 
@@ -494,11 +677,27 @@ export function MemberProfileView({
                 <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
                   {/* 1. Profile Anthem */}
                   <div className="group relative overflow-hidden rounded-2xl border border-violet-500/[0.18] bg-[#090914]/75 p-4 sm:p-5">
+                    <div
+                      ref={ytHostRef}
+                      className="pointer-events-none fixed -left-[9999px] -top-[9999px] h-px w-px overflow-hidden opacity-0"
+                      aria-hidden="true"
+                    />
                     <MusicWatermark variant="note" className="absolute -bottom-3 -right-2 h-20 w-20" />
-                    <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#A78BFA]">
-                      <Music2 className="h-3.5 w-3.5" />
-                      Profile Anthem
-                    </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#A78BFA]">
+                        <Music2 className="h-3.5 w-3.5" />
+                        Profile Anthem
+                      </span>
+                      {profile.favSong && favSongYoutubeId && !ytPlaybackError && (
+                        <span className="font-telemetry rounded-full border border-violet-400/30 bg-violet-500/15 px-2 py-0.5 text-[10px] font-bold text-[#38BDF8]">
+                          {formatClipWindow(
+                            favSongClipStart,
+                            favSongClipLength,
+                            favSongDurationSec
+                          )}
+                        </span>
+                      )}
+                    </div>
                     {profile.favSong ? (
                       <div className="relative mt-3 space-y-3">
                         <div className="flex items-center gap-3.5">
@@ -529,11 +728,12 @@ export function MemberProfileView({
                               {profile.favSong.artist}
                             </p>
                           </div>
-                          {profile.favSong.previewUrl && (
+                          {((favSongYoutubeId && !ytPlaybackError) ||
+                            profile.favSong.previewUrl) && (
                             <button
                               type="button"
                               onClick={toggleAnthemPlay}
-                              aria-label={isPlaying ? "Pause anthem preview" : "Play anthem preview"}
+                              aria-label={isPlaying ? "Pause anthem clip" : "Play anthem clip"}
                               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#F8FAFC] shadow-glowVioletBlue transition hover:scale-105"
                               style={{ backgroundColor: accentColor }}
                             >
@@ -545,7 +745,8 @@ export function MemberProfileView({
                             </button>
                           )}
                         </div>
-                        {profile.favSong.previewUrl && (
+                        {((favSongYoutubeId && !ytPlaybackError) ||
+                          profile.favSong.previewUrl) && (
                           <div className="space-y-1">
                             <div className="h-1 overflow-hidden rounded-full bg-white/10">
                               <div
@@ -557,7 +758,21 @@ export function MemberProfileView({
                               />
                             </div>
                             <p className="font-telemetry text-[10px] text-[#38BDF8]">
-                              {isPlaying ? "PLAYING 30S PREVIEW" : "30S PREVIEW READY"}
+                              {favSongYoutubeId && !ytPlaybackError
+                                ? isPlaying
+                                  ? `PLAYING ${formatClipWindow(
+                                      favSongClipStart,
+                                      favSongClipLength,
+                                      favSongDurationSec
+                                    )}`
+                                  : `CLIP READY • ${formatClipWindow(
+                                      favSongClipStart,
+                                      favSongClipLength,
+                                      favSongDurationSec
+                                    )}`
+                                : isPlaying
+                                  ? "PLAYING 30S PREVIEW"
+                                  : "30S PREVIEW READY"}
                             </p>
                           </div>
                         )}

@@ -37,6 +37,10 @@ export const PUBLIC_MEMBER_SELECT = {
   accentColor: true,
   vibeTag: true,
   favSongJson: true,
+  favoriteSongYoutubeId: true,
+  favoriteSongDurationSec: true,
+  favoriteSongClipStart: true,
+  favoriteSongClipLength: true,
   favArtistJson: true,
   favAlbumJson: true,
   socialLinksJson: true,
@@ -57,6 +61,10 @@ export interface MemberRowForSummary {
   accentColor: string;
   vibeTag: string | null;
   favSongJson: string | null;
+  favoriteSongYoutubeId: string | null;
+  favoriteSongDurationSec: number;
+  favoriteSongClipStart: number;
+  favoriteSongClipLength: number;
   favArtistJson: string | null;
   favAlbumJson: string | null;
   socialLinksJson: string | null;
@@ -67,6 +75,36 @@ export interface MemberRowForSummary {
 }
 
 export function toMemberSummary(m: MemberRowForSummary): MemberSummary {
+  const parsedFavSong = parseJsonOrNull<FavSong | null>(m.favSongJson, null);
+  const youtubeId = m.favoriteSongYoutubeId ?? parsedFavSong?.youtubeId ?? null;
+  const durationSec =
+    typeof m.favoriteSongDurationSec === "number" && m.favoriteSongDurationSec > 0
+      ? m.favoriteSongDurationSec
+      : parsedFavSong?.durationSec ?? 240;
+  const clipLengthRaw =
+    typeof m.favoriteSongClipLength === "number"
+      ? m.favoriteSongClipLength
+      : parsedFavSong?.clipLength ?? 30;
+  const clipLength = Math.min(30, Math.max(5, clipLengthRaw));
+  const clipStartRaw =
+    typeof m.favoriteSongClipStart === "number"
+      ? m.favoriteSongClipStart
+      : parsedFavSong?.clipStart ?? 0;
+  const clipStart = Math.max(
+    0,
+    Math.min(clipStartRaw, Math.max(0, durationSec - clipLength))
+  );
+
+  const favSong: FavSong | null = parsedFavSong
+    ? {
+        ...parsedFavSong,
+        youtubeId,
+        durationSec,
+        clipStart,
+        clipLength,
+      }
+    : null;
+
   return {
     id: m.id,
     discordId: m.discordId,
@@ -80,7 +118,11 @@ export function toMemberSummary(m: MemberRowForSummary): MemberSummary {
     roleLabel: m.roleLabel,
     favoritePlatform: m.favoritePlatform,
     bio: m.bio,
-    favSong: parseJsonOrNull<FavSong | null>(m.favSongJson, null),
+    favSong,
+    favoriteSongYoutubeId: youtubeId,
+    favoriteSongDurationSec: durationSec,
+    favoriteSongClipStart: clipStart,
+    favoriteSongClipLength: clipLength,
     favArtist: parseJsonOrNull<FavArtist | null>(m.favArtistJson, null),
     favAlbum: parseJsonOrNull<FavAlbum | null>(m.favAlbumJson, null),
     socialLinks: parseJsonOrNull<SocialLinks | null>(m.socialLinksJson, null),

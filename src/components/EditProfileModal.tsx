@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   Disc3,
@@ -14,6 +14,7 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
+import { FavoriteSongClipScrubber } from "@/components/FavoriteSongClipScrubber";
 import {
   ACCENT_SWATCHES,
   BANNER_PRESETS,
@@ -33,6 +34,7 @@ interface SongCandidate {
   album?: string;
   artworkUrl?: string;
   previewUrl?: string;
+  durationSec?: number;
 }
 
 interface ArtistCandidate {
@@ -80,6 +82,8 @@ export function EditProfileModal({
   const [songQuery, setSongQuery] = useState("");
   const [songResults, setSongResults] = useState<SongCandidate[]>([]);
   const [searchingSong, setSearchingSong] = useState(false);
+  const [matchingYoutube, setMatchingYoutube] = useState(false);
+  const matchRequestIdRef = useRef(0);
 
   const [artistQuery, setArtistQuery] = useState("");
   const [artistResults, setArtistResults] = useState<ArtistCandidate[]>([]);
@@ -92,6 +96,56 @@ export function EditProfileModal({
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const runYoutubeMatch = useCallback(
+    async (title: string, artist: string, fallbackDuration = 240) => {
+      const reqId = ++matchRequestIdRef.current;
+      setMatchingYoutube(true);
+      try {
+        const res = await fetch(
+          `/api/youtube-match?title=${encodeURIComponent(
+            title
+          )}&artist=${encodeURIComponent(artist)}`
+        );
+        if (!res.ok || matchRequestIdRef.current !== reqId) return;
+        const data = (await res.json()) as {
+          youtubeId?: string | null;
+          durationSec?: number;
+        };
+        if (matchRequestIdRef.current !== reqId) return;
+
+        setFavSong((prev) => {
+          if (!prev) return prev;
+          if (
+            prev.title.toLowerCase() !== title.toLowerCase() ||
+            prev.artist.toLowerCase() !== artist.toLowerCase()
+          ) {
+            return prev;
+          }
+          const nextDuration =
+            typeof data.durationSec === "number" && data.durationSec >= 30
+              ? data.durationSec
+              : prev.durationSec ?? fallbackDuration;
+          const safeLen = Math.min(30, Math.max(5, prev.clipLength ?? 30));
+          const maxStart = Math.max(0, nextDuration - safeLen);
+          return {
+            ...prev,
+            youtubeId: data.youtubeId ?? null,
+            durationSec: nextDuration,
+            clipLength: safeLen,
+            clipStart: Math.min(prev.clipStart ?? 0, maxStart),
+          };
+        });
+      } catch {
+        // Fallback to iTunes previewUrl cleanly if matching fails
+      } finally {
+        if (matchRequestIdRef.current === reqId) {
+          setMatchingYoutube(false);
+        }
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -111,8 +165,21 @@ export function EditProfileModal({
     setArtistResults([]);
     setAlbumQuery("");
     setAlbumResults([]);
+    setMatchingYoutube(false);
     setError(null);
-  }, [open, member]);
+
+    if (
+      member.favSong?.title &&
+      member.favSong?.artist &&
+      !member.favSong.youtubeId
+    ) {
+      void runYoutubeMatch(
+        member.favSong.title,
+        member.favSong.artist,
+        member.favSong.durationSec ?? 240
+      );
+    }
+  }, [open, member, runYoutubeMatch]);
 
   useEffect(() => {
     const q = songQuery.trim();
@@ -448,12 +515,16 @@ export function EditProfileModal({
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-pink-300">
                   <Music2 className="h-3.5 w-3.5" />
-                  Profile Anthem (30s Audio Preview)
+                  Profile Anthem (30s Full-Song Clip Picker)
                 </span>
                 {favSong && (
                   <button
                     type="button"
-                    onClick={() => setFavSong(null)}
+                    onClick={() => {
+                      matchRequestIdRef.current += 1;
+                      setMatchingYoutube(false);
+                      setFavSong(null);
+                    }}
                     className="text-[11px] text-zinc-400 hover:text-rose-300"
                   >
                     Clear
@@ -462,22 +533,30 @@ export function EditProfileModal({
               </div>
 
               {favSong && (
-                <div className="flex items-center gap-3 rounded-xl border border-pink-500/30 bg-pink-500/10 p-2.5">
-                  {favSong.artworkUrl && (
-                    <img
-                      src={favSong.artworkUrl}
-                      alt={favSong.title}
-                      className="h-10 w-10 rounded-lg object-cover"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-bold text-white">
-                      {favSong.title}
-                    </p>
-                    <p className="truncate text-[11px] text-zinc-300">
-                      {favSong.artist}
-                    </p>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3 rounded-xl border border-pink-500/30 bg-pink-500/10 p-2.5">
+                    {favSong.artworkUrl && (
+                      <img
+                        src={favSong.artworkUrl}
+                        alt={favSong.title}
+                        className="h-10 w-10 rounded-lg object-cover"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-white">
+                        {favSong.title}
+                      </p>
+                      <p className="truncate text-[11px] text-zinc-300">
+                        {favSong.artist}
+                      </p>
+                    </div>
                   </div>
+
+                  <FavoriteSongClipScrubber
+                    favSong={favSong}
+                    matchingYoutube={matchingYoutube}
+                    onChange={setFavSong}
+                  />
                 </div>
               )}
 
@@ -488,7 +567,7 @@ export function EditProfileModal({
                   value={songQuery}
                   onChange={(e) => setSongQuery(e.target.value)}
                   placeholder="Search a favorite song for your profile anthem..."
-                  className="w-full rounded-xl border border-white/10 bg-[#18181b] py-2 pl-9 pr-3 text-xs text-white placeholder:text-zinc-500 focus:border-pink-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-[#18181b] py-2 pl-9 pr-3 text-base text-white placeholder:text-zinc-500 focus:border-pink-400 focus:outline-none sm:text-xs"
                 />
                 {searchingSong && (
                   <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin text-zinc-400" />
@@ -502,14 +581,20 @@ export function EditProfileModal({
                       key={`${s.title}-${s.artist}-${idx}`}
                       type="button"
                       onClick={() => {
+                        const initialDuration = s.durationSec ?? 240;
                         setFavSong({
                           title: s.title,
                           artist: s.artist,
                           artworkUrl: s.artworkUrl,
                           previewUrl: s.previewUrl,
+                          youtubeId: null,
+                          durationSec: initialDuration,
+                          clipStart: 0,
+                          clipLength: 30,
                         });
                         setSongQuery("");
                         setSongResults([]);
+                        void runYoutubeMatch(s.title, s.artist, initialDuration);
                       }}
                       className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/[0.07]"
                     >
@@ -528,11 +613,9 @@ export function EditProfileModal({
                           {s.artist}
                         </p>
                       </div>
-                      {s.previewUrl && (
-                        <span className="rounded bg-spotify/20 px-1.5 py-0.5 text-[10px] font-bold text-spotify-bright">
-                          30s Clip
-                        </span>
-                      )}
+                      <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-bold text-[#A5B4FC]">
+                        Pick Clip
+                      </span>
                     </button>
                   ))}
                 </div>

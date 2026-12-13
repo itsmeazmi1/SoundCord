@@ -19,6 +19,10 @@ export interface FavSong {
   artist: string;
   artworkUrl?: string;
   previewUrl?: string;
+  youtubeId?: string | null;
+  durationSec?: number;
+  clipStart?: number;
+  clipLength?: number;
 }
 
 export interface FavArtist {
@@ -52,6 +56,10 @@ export interface MemberSummary {
   favoritePlatform: string;
   bio: string;
   favSong: FavSong | null;
+  favoriteSongYoutubeId: string | null;
+  favoriteSongDurationSec: number;
+  favoriteSongClipStart: number;
+  favoriteSongClipLength: number;
   favArtist: FavArtist | null;
   favAlbum: FavAlbum | null;
   socialLinks: SocialLinks | null;

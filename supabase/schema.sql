@@ -13,6 +13,10 @@ create table if not exists public.members (
   role_label text not null default 'Member',
   favorite_platform text not null default 'stats.fm',
   bio text not null default '',
+  favorite_song_youtube_id text,
+  favorite_song_duration_sec integer not null default 240,
+  favorite_song_clip_start integer not null default 0,
+  favorite_song_clip_length integer not null default 30,
   joined_at timestamptz not null default now()
 );
 

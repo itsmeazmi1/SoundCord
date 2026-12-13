@@ -19,7 +19,8 @@
     "next": "^15.3.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "tesseract.js": "^7.0.0"
+    "tesseract.js": "^7.0.0",
+    "yt-search": "^2.13.1"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

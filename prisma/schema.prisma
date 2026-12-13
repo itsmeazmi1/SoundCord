@@ -17,10 +17,14 @@ model Member {
   bannerUrl        String?
   accentColor      String     @default("#1DB954")
   vibeTag          String?
-  favSongJson      String?
-  favArtistJson    String?
-  favAlbumJson     String?
-  socialLinksJson  String?
+  favSongJson             String?
+  favoriteSongYoutubeId   String?
+  favoriteSongDurationSec Int        @default(240)
+  favoriteSongClipStart   Int        @default(0)
+  favoriteSongClipLength  Int        @default(30)
+  favArtistJson           String?
+  favAlbumJson            String?
+  socialLinksJson         String?
   roleLabel        String     @default("Member")
   favoritePlatform String     @default("stats.fm")
   bio              String     @default("")
@@ -113,4 +117,13 @@ model AlbumTrackRating {
   note        String?
 
   @@index([reviewId])
+}
+
+model YoutubeMatchCache {
+  cacheKey    String   @id
+  youtubeId   String
+  durationSec Int      @default(240)
+  videoTitle  String?
+  source      String   @default("yt-search")
+  updatedAt   DateTime @updatedAt
 }

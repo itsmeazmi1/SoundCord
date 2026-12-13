@@ -14,6 +14,19 @@ function cleanUrl(raw: unknown): string | undefined {
   return undefined;
 }
 
+function cleanYoutubeId(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  return null;
+}
+
+function clampInt(raw: unknown, min: number, max: number, fallback: number): number {
+  const num = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(num)));
+}
+
 function cleanBannerUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -195,6 +208,20 @@ export async function PATCH(
         ? body.vibeTag.trim().slice(0, 32)
         : null;
 
+    const favSongYoutubeId = body.favSong
+      ? cleanYoutubeId(body.favSong.youtubeId)
+      : null;
+    const favoriteSongDurationSec = body.favSong
+      ? clampInt(body.favSong.durationSec, 30, 3600, 240)
+      : 240;
+    const favoriteSongClipLength = body.favSong
+      ? clampInt(body.favSong.clipLength, 5, 30, 30)
+      : 30;
+    const maxClipStart = Math.max(0, favoriteSongDurationSec - favoriteSongClipLength);
+    const favoriteSongClipStart = body.favSong
+      ? clampInt(body.favSong.clipStart, 0, maxClipStart, 0)
+      : 0;
+
     const favSong: FavSong | null =
       body.favSong && body.favSong.title?.trim() && body.favSong.artist?.trim()
         ? {
@@ -202,6 +229,10 @@ export async function PATCH(
             artist: body.favSong.artist.trim().slice(0, 140),
             artworkUrl: cleanUrl(body.favSong.artworkUrl),
             previewUrl: cleanUrl(body.favSong.previewUrl),
+            youtubeId: favSongYoutubeId,
+            durationSec: favoriteSongDurationSec,
+            clipStart: favoriteSongClipStart,
+            clipLength: favoriteSongClipLength,
           }
         : null;
 
@@ -242,6 +273,10 @@ export async function PATCH(
         bio,
         vibeTag,
         favSongJson: favSong ? JSON.stringify(favSong) : null,
+        favoriteSongYoutubeId: favSong ? favSongYoutubeId : null,
+        favoriteSongDurationSec,
+        favoriteSongClipStart,
+        favoriteSongClipLength,
         favArtistJson: favArtist ? JSON.stringify(favArtist) : null,
         favAlbumJson: favAlbum ? JSON.stringify(favAlbum) : null,
         socialLinksJson: hasAnySocial ? JSON.stringify(socialLinks) : null,
