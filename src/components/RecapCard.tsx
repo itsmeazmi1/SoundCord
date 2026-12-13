@@ -315,7 +315,10 @@ export function RecapCard({
         </div>
 
         {/* Reactions & Comments Footer */}
-        <div className="mt-4 space-y-3 border-t border-violet-500/[0.14] pt-3.5">
+        <div
+          data-tour-step="5"
+          className="mt-4 space-y-3 border-t border-violet-500/[0.14] pt-3.5"
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {recap.reactions.map((rx) => (

@@ -34,6 +34,12 @@ const TOUR_STEPS: TourStep[] = [
     description:
       "Open your profile and hit Edit Profile to add a custom banner, theme color, bio, and pinned favorite song, artist, or album.",
   },
+  {
+    targetStep: 5,
+    title: "React & Comment on Recaps",
+    description:
+      "Tap 🔥 🎧 💀 💯 reactions or open the comment thread on any member's recap card to hype or roast their weekly rotation.",
+  },
 ];
 
 interface SpotlightRect {
@@ -101,12 +107,14 @@ export function OnboardingTour({
       el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
     }
 
-    const timer = setTimeout(measureTarget, 160);
+    const timer1 = setTimeout(measureTarget, 160);
+    const timer2 = setTimeout(measureTarget, 420);
     window.addEventListener("resize", measureTarget);
     window.addEventListener("scroll", measureTarget, true);
 
     return () => {
-      clearTimeout(timer);
+      clearTimeout(timer1);
+      clearTimeout(timer2);
       window.removeEventListener("resize", measureTarget);
       window.removeEventListener("scroll", measureTarget, true);
     };
