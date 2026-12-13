@@ -105,9 +105,8 @@ export function UploadRecapForm({
   const startingWeek = initialWeek || defaultUnlockedWeek;
   const recentMonths = useMemo(() => getRecentMonthYears(12), []);
 
-  const [platform, setPlatform] = useState<Platform>("stats.fm");
   const [timeframe, setTimeframe] = useState<Timeframe>("weekly");
-  const platformTouchedRef = useRef(false);
+  const platform: Platform = timeframe === "weekly" ? "tunesimo" : "stats.fm";
   const timeframeTouchedRef = useRef(Boolean(initialWeek));
   const weekTouchedRef = useRef(Boolean(initialWeek));
   const [monthYear, setMonthYear] = useState(startingWeek.monthYear);
@@ -195,10 +194,6 @@ export function UploadRecapForm({
         ? result.timeframe
         : timeframe;
 
-    if (result.platform && !platformTouchedRef.current) {
-      setPlatform(result.platform);
-      filled.push("Platform");
-    }
     if (result.timeframe && !timeframeTouchedRef.current) {
       setTimeframe(result.timeframe);
       filled.push("Timeframe");
@@ -410,11 +405,10 @@ export function UploadRecapForm({
     setError(null);
     try {
       const obj = JSON.parse(raw);
-      if (obj.platform === "tunesimo" || obj.platform === "stats.fm") {
-        setPlatform(obj.platform);
-      }
       if (obj.timeframe === "weekly" || obj.timeframe === "monthly") {
         setTimeframe(obj.timeframe);
+      } else if (obj.platform === "tunesimo" || obj.platform === "stats.fm") {
+        setTimeframe(obj.platform === "tunesimo" ? "weekly" : "monthly");
       }
       if (obj.periodLabel) setPeriodLabel(String(obj.periodLabel));
       if (obj.monthYear) setMonthYear(String(obj.monthYear));
@@ -520,78 +514,51 @@ export function UploadRecapForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Platform & Timeframe Selector + JSON Toggle */}
+      {/* Single Timeframe + Auto-Platform Switcher + JSON Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-white/10 bg-[#121212] p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setPlatform("stats.fm");
-                platformTouchedRef.current = true;
-              }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                platform === "stats.fm"
-                  ? "bg-blue-500 text-white shadow-glowBlurple"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              stats.fm
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPlatform("tunesimo");
-                platformTouchedRef.current = true;
-              }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                platform === "tunesimo"
-                  ? "bg-pink-500 text-white"
-                  : "text-zinc-400 hover:text-white"
-              }`}
-            >
+        <div className="inline-flex rounded-xl border border-violet-500/20 bg-[#090914] p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setTimeframe("weekly");
+              timeframeTouchedRef.current = true;
+              if (!weekTouchedRef.current) {
+                setMonthYear(defaultUnlockedWeek.monthYear);
+                setSelectedWeekNum(defaultUnlockedWeek.weekNumber);
+                setPeriodLabel(defaultUnlockedWeek.periodLabel);
+              }
+            }}
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+              timeframe === "weekly"
+                ? "bg-gradient-to-r from-[#8B5CF6] to-pink-500 text-white shadow-glowGreen"
+                : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            <span>Weekly</span>
+            <span className="rounded-md bg-black/25 px-1.5 py-0.5 text-[10px] font-semibold opacity-90">
               Tunesimo
-            </button>
-          </div>
-
-          <div className="inline-flex rounded-xl border border-white/10 bg-[#121212] p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setTimeframe("weekly");
-                timeframeTouchedRef.current = true;
-                if (!weekTouchedRef.current) {
-                  setMonthYear(currentWeek.monthYear);
-                  setSelectedWeekNum(currentWeek.weekNumber);
-                  setPeriodLabel(currentWeek.periodLabel);
-                }
-              }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                timeframe === "weekly"
-                  ? "bg-blurple text-white"
-                  : "text-zinc-400 hover:text-white"
-              }`}
-            >
-              Weekly
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTimeframe("monthly");
-                timeframeTouchedRef.current = true;
-                if (!weekTouchedRef.current) {
-                  setPeriodLabel(getMonthYearDisplay(monthYear));
-                }
-              }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                timeframe === "monthly"
-                  ? "bg-blurple text-white"
-                  : "text-zinc-400 hover:text-white"
-              }`}
-            >
-              Monthly
-            </button>
-          </div>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTimeframe("monthly");
+              timeframeTouchedRef.current = true;
+              if (!weekTouchedRef.current) {
+                setPeriodLabel(getMonthYearDisplay(monthYear));
+              }
+            }}
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+              timeframe === "monthly"
+                ? "bg-gradient-to-r from-[#3B82F6] to-[#38BDF8] text-white shadow-glowBlurple"
+                : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            <span>Monthly</span>
+            <span className="rounded-md bg-black/25 px-1.5 py-0.5 text-[10px] font-semibold opacity-90">
+              stats.fm
+            </span>
+          </button>
         </div>
 
         <button

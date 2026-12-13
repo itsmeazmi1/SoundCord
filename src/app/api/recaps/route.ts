@@ -128,8 +128,8 @@ export async function POST(req: NextRequest) {
       rawJson?: string;
     };
 
-    const platform = body.platform === "tunesimo" ? "tunesimo" : "stats.fm";
     const timeframe = body.timeframe === "monthly" ? "monthly" : "weekly";
+    const platform = timeframe === "weekly" ? "tunesimo" : "stats.fm";
     const periodLabel = body.periodLabel?.trim() || "Dec 2026";
     const monthYear = body.monthYear?.trim() || "2026-12";
     const topArtist = body.topArtist?.trim();
