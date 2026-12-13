@@ -27,6 +27,13 @@ function clampInt(raw: unknown, min: number, max: number, fallback: number): num
   return Math.min(max, Math.max(min, Math.round(num)));
 }
 
+function clampTenth(raw: unknown, min: number, max: number, fallback: number): number {
+  const num = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(num)) return fallback;
+  const clamped = Math.min(max, Math.max(min, num));
+  return Math.round(clamped * 10) / 10;
+}
+
 function cleanBannerUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -214,13 +221,15 @@ export async function PATCH(
     const favoriteSongDurationSec = body.favSong
       ? clampInt(body.favSong.durationSec, 30, 3600, 240)
       : 240;
-    const favoriteSongClipLength = body.favSong
-      ? clampInt(body.favSong.clipLength, 5, 30, 30)
+    const preciseClipLength = body.favSong
+      ? clampTenth(body.favSong.clipLength, 5, 30, 30)
       : 30;
-    const maxClipStart = Math.max(0, favoriteSongDurationSec - favoriteSongClipLength);
-    const favoriteSongClipStart = body.favSong
-      ? clampInt(body.favSong.clipStart, 0, maxClipStart, 0)
+    const maxClipStart = Math.max(0, favoriteSongDurationSec - preciseClipLength);
+    const preciseClipStart = body.favSong
+      ? clampTenth(body.favSong.clipStart, 0, maxClipStart, 0)
       : 0;
+    const favoriteSongClipLength = Math.round(preciseClipLength);
+    const favoriteSongClipStart = Math.round(preciseClipStart);
 
     const favSong: FavSong | null =
       body.favSong && body.favSong.title?.trim() && body.favSong.artist?.trim()
@@ -231,8 +240,8 @@ export async function PATCH(
             previewUrl: cleanUrl(body.favSong.previewUrl),
             youtubeId: favSongYoutubeId,
             durationSec: favoriteSongDurationSec,
-            clipStart: favoriteSongClipStart,
-            clipLength: favoriteSongClipLength,
+            clipStart: preciseClipStart,
+            clipLength: preciseClipLength,
           }
         : null;
 

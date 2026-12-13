@@ -86,11 +86,22 @@ export function extractYoutubeVideoId(raw: string): string | null {
   return fallback?.[1] ?? null;
 }
 
-export function formatTimestamp(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const mins = Math.floor(safe / 60);
-  const secs = safe % 60;
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
+export function roundTenth(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(value * 10) / 10;
+}
+
+export function formatTimestamp(totalSeconds: number, allowTenths = false): string {
+  const safe = Math.max(0, roundTenth(totalSeconds));
+  const whole = Math.floor(safe + 0.0001);
+  const tenths = Math.round((safe - whole) * 10);
+  const mins = Math.floor(whole / 60);
+  const secs = whole % 60;
+  const base = `${mins}:${secs.toString().padStart(2, "0")}`;
+  if (allowTenths && tenths > 0 && tenths < 10) {
+    return `${base}.${tenths}`;
+  }
+  return base;
 }
 
 export function formatClipWindow(
@@ -98,11 +109,16 @@ export function formatClipWindow(
   clipLength: number,
   durationSec = 240
 ): string {
-  const safeLen = Math.min(30, Math.max(5, Math.round(clipLength || 30)));
-  const maxStart = Math.max(0, Math.round(durationSec) - safeLen);
-  const safeStart = Math.max(0, Math.min(Math.round(clipStart || 0), maxStart));
-  const end = safeStart + safeLen;
-  return `${formatTimestamp(safeStart)} – ${formatTimestamp(end)} • ${safeLen}s`;
+  const safeLen = roundTenth(Math.min(30, Math.max(5, clipLength || 30)));
+  const maxStart = Math.max(0, roundTenth(durationSec) - safeLen);
+  const safeStart = roundTenth(Math.max(0, Math.min(clipStart || 0, maxStart)));
+  const end = roundTenth(safeStart + safeLen);
+  const hasFrac =
+    Math.round((safeStart % 1) * 10) !== 0 ||
+    Math.round((safeLen % 1) * 10) !== 0;
+  const lenText =
+    Math.round((safeLen % 1) * 10) !== 0 ? safeLen.toFixed(1) : String(Math.round(safeLen));
+  return `${formatTimestamp(safeStart, hasFrac)} – ${formatTimestamp(end, hasFrac)} • ${lenText}s`;
 }
 
 let ytApiPromise: Promise<NonNullable<Window["YT"]>> | null = null;

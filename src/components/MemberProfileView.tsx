@@ -172,7 +172,7 @@ export function MemberProfileView({
         const { clipStart, clipLength } = anthemClipRef.current;
         const cur = player.getCurrentTime();
         const end = clipStart + clipLength;
-        if (cur >= end - 0.15 || cur < clipStart - 1) {
+        if (cur >= end - 0.04 || cur < clipStart - 0.8) {
           player.seekTo(clipStart, true);
           setAudioProgress(0);
         } else {
@@ -185,7 +185,7 @@ export function MemberProfileView({
       } catch {
         // Ignore transient polling issue
       }
-    }, 180);
+    }, 60);
 
     return () => window.clearInterval(timer);
   }, [isPlaying, favSongYoutubeId, ytPlaybackError]);
