@@ -29,6 +29,8 @@ import {
   checkWeekUnlockStatus,
   getCalendarWeeksForMonth,
   getCurrentCalendarWeek,
+  getDefaultUploadWeek,
+  getDropCountdownLabel,
   getMonthYearDisplay,
   getRecentMonthYears,
   parseMonthYear,
@@ -99,7 +101,8 @@ export function UploadRecapForm({
   const { member, openAuthModal } = useAuth();
 
   const currentWeek = useMemo(() => getCurrentCalendarWeek(), []);
-  const startingWeek = initialWeek || currentWeek;
+  const defaultUnlockedWeek = useMemo(() => getDefaultUploadWeek(), []);
+  const startingWeek = initialWeek || defaultUnlockedWeek;
   const recentMonths = useMemo(() => getRecentMonthYears(12), []);
 
   const [platform, setPlatform] = useState<Platform>("stats.fm");
@@ -504,6 +507,9 @@ export function UploadRecapForm({
         return;
       }
 
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("recappium_tour_done", "true");
+      }
       onSuccess?.(data.recap);
     } catch {
       setError("Unexpected error submitting recap.");
@@ -606,35 +612,49 @@ export function UploadRecapForm({
       {timeframe === "weekly" && (
         <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#121212]/90 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-spotify/35 bg-spotify/15 px-3 py-1 text-xs font-bold text-spotify-bright">
-              <Calendar className="h-3.5 w-3.5" />
+            <div
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold ${
+                currentWeek.isLocked
+                  ? "border-amber-400/35 bg-amber-500/15 text-amber-200"
+                  : "border-spotify/35 bg-spotify/15 text-spotify-bright"
+              }`}
+            >
+              {currentWeek.isLocked ? (
+                <Lock className="h-3.5 w-3.5 text-amber-400" />
+              ) : (
+                <Calendar className="h-3.5 w-3.5" />
+              )}
               <span>
-                Current Week: Week {currentWeek.weekNumber} • {currentWeek.fullRange}
+                {currentWeek.isLocked
+                  ? `Next Drop: ${currentWeek.dropLabel} (${getDropCountdownLabel(currentWeek)})`
+                  : `Live Drop: ${currentWeek.dropLabel} • ${currentWeek.fullRange}`}
               </span>
             </div>
 
-            {(monthYear !== currentWeek.monthYear ||
-              selectedWeekNum !== currentWeek.weekNumber ||
-              periodLabel !== currentWeek.periodLabel) && (
+            {(monthYear !== defaultUnlockedWeek.monthYear ||
+              selectedWeekNum !== defaultUnlockedWeek.weekNumber ||
+              periodLabel !== defaultUnlockedWeek.periodLabel) && (
               <button
                 type="button"
                 onClick={() => {
                   weekTouchedRef.current = false;
-                  setMonthYear(currentWeek.monthYear);
-                  setSelectedWeekNum(currentWeek.weekNumber);
-                  setPeriodLabel(currentWeek.periodLabel);
+                  setMonthYear(defaultUnlockedWeek.monthYear);
+                  setSelectedWeekNum(defaultUnlockedWeek.weekNumber);
+                  setPeriodLabel(defaultUnlockedWeek.periodLabel);
                 }}
                 className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-zinc-200 transition hover:bg-white/10"
               >
                 <RotateCcw className="h-3 w-3 text-spotify" />
-                Use Current Week
+                {currentWeek.isLocked ? "Use Latest Completed Week" : "Use Current Week"}
               </button>
             )}
           </div>
 
           <div className="space-y-1.5">
             <span className="block text-[11px] font-semibold text-zinc-400">
-              Missed a week? Choose another week:
+              {currentWeek.isLocked
+                ? "Pick a completed Sunday week to upload:"
+                : "Missed a week? Choose another week:"}
             </span>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <select
@@ -651,8 +671,8 @@ export function UploadRecapForm({
                       parsed.monthIndex
                     );
                     const picked =
-                      wks.find((w) => w.isCurrent) ||
-                      wks.find((w) => !w.isLocked) ||
+                      wks.find((w) => w.isCurrent && !w.isLocked) ||
+                      [...wks].reverse().find((w) => !w.isLocked) ||
                       wks[0];
                     if (picked) {
                       setSelectedWeekNum(picked.weekNumber);
@@ -695,8 +715,8 @@ export function UploadRecapForm({
                     disabled={w.isLocked}
                   >
                     {w.isLocked
-                      ? `🔒 ${w.tabLabel} (Unlocks ${w.unlocksOnLabel})`
-                      : `${w.tabLabel}${w.isCurrent ? " • Current" : ""}`}
+                      ? `🔒 ${w.dropLabel} (Unlocks Sun, ${w.sundayShort})`
+                      : `${w.dropLabel}${w.isCurrent ? " • Live Today" : ""}`}
                   </option>
                 ))}
               </select>
@@ -704,13 +724,7 @@ export function UploadRecapForm({
             {nextLockedWeek && (
               <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
                 <Lock className="h-3 w-3 shrink-0 text-amber-400" />
-                <span>
-                  Upcoming weeks are locked until their Monday start date (next:{" "}
-                  <strong className="text-zinc-200">
-                    {nextLockedWeek.tabLabel}
-                  </strong>{" "}
-                  unlocks on {nextLockedWeek.unlocksOnLabel}).
-                </span>
+                <span>{nextLockedWeek.unlockNote}.</span>
               </p>
             )}
           </div>
@@ -1125,9 +1139,9 @@ export function UploadRecapForm({
         <div className="flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
           <Lock className="h-4 w-4 shrink-0 text-amber-400" />
           <span>
-            {lockStatus.weekLabel || "This upcoming week"} is locked and unlocks
-            automatically on{" "}
-            <strong className="text-white">{lockStatus.unlocksOnLabel}</strong>.
+            {lockStatus.unlockNote ||
+              `${lockStatus.weekLabel || "This week"} is locked until ${lockStatus.unlocksOnLabel}`}
+            .
           </span>
         </div>
       )}

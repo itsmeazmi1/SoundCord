@@ -149,7 +149,9 @@ export async function POST(req: NextRequest) {
     if (unlockCheck.locked) {
       return NextResponse.json(
         {
-          error: `${unlockCheck.weekLabel || "This week"} is locked and unlocks on ${unlockCheck.unlocksOnLabel}.`,
+          error:
+            unlockCheck.unlockNote ||
+            `${unlockCheck.weekLabel || "This week"} unlocks on ${unlockCheck.unlocksOnLabel}.`,
         },
         { status: 403 }
       );

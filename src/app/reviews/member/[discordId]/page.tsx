@@ -10,7 +10,6 @@ import {
   Pause,
   Pencil,
   Play,
-  Plus,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthContext";
@@ -32,7 +31,7 @@ export default function MemberReviewsPage({
   params: Promise<{ discordId: string }>;
 }) {
   const { discordId } = use(params);
-  const { member: currentMember, openAuthModal } = useAuth();
+  const { member: currentMember } = useAuth();
 
   const [data, setData] = useState<MemberReviewsPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -105,15 +104,6 @@ export default function MemberReviewsPage({
 
   const toggleTracks = (id: string) => {
     setExpandedItemIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const handleOpenNewReview = () => {
-    if (!currentMember) {
-      openAuthModal("Sign in with Discord to write reviews.");
-      return;
-    }
-    setEditingReview(null);
-    setComposerOpen(true);
   };
 
   const handleEditReview = (review: ReviewDTO) => {
@@ -229,17 +219,6 @@ export default function MemberReviewsPage({
                         </option>
                       ))}
                     </select>
-                  )}
-
-                  {isOwner && (
-                    <button
-                      type="button"
-                      onClick={handleOpenNewReview}
-                      className="btn-primary-gradient inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold uppercase sm:w-auto"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Write a Review
-                    </button>
                   )}
                 </div>
               </div>

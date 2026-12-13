@@ -40,6 +40,7 @@ export function RecapDetailModal({
   const [sending, setSending] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState("");
+  const [showAllTracks, setShowAllTracks] = useState(false);
 
   if (!recap) return null;
 
@@ -240,7 +241,7 @@ export function RecapDetailModal({
                   Top Tracks
                 </h4>
                 <div className="space-y-1.5">
-                  {recap.topTracks.slice(0, 4).map((t, idx) => (
+                  {(showAllTracks ? recap.topTracks : recap.topTracks.slice(0, 3)).map((t, idx) => (
                     <div
                       key={`${t.title}-${idx}`}
                       className="flex items-center justify-between rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs"
@@ -253,6 +254,17 @@ export function RecapDetailModal({
                       </span>
                     </div>
                   ))}
+                  {recap.topTracks.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllTracks((prev) => !prev)}
+                      className="text-xs font-semibold text-[#A5B4FC] transition hover:text-[#38BDF8]"
+                    >
+                      {showAllTracks
+                        ? "Show top 3 tracks"
+                        : `+ Show all ${recap.topTracks.length} tracks`}
+                    </button>
+                  )}
                 </div>
               </div>
             )}

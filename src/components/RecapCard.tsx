@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Check,
@@ -9,6 +9,8 @@ import {
   Expand,
   Headphones,
   MessageSquare,
+  MoreHorizontal,
+  Music2,
   Pencil,
   Send,
   Trash2,
@@ -16,6 +18,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
 import { MusicWatermark, SpinningVinylRing } from "./MicroEffects";
+import { formatCompactPeriodLabel } from "@/lib/weeks";
 import type { RecapDTO } from "@/lib/types";
 
 export function RecapCard({
@@ -40,12 +43,30 @@ export function RecapCard({
   const { member, openAuthModal } = useAuth();
   const [commentInput, setCommentInput] = useState("");
   const [showComments, setShowComments] = useState(false);
+  const [showAllTracks, setShowAllTracks] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [posting, setPosting] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState("");
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [menuOpen]);
+
   const isTunesimo = recap.platform === "tunesimo";
   const isOwner = Boolean(member && member.id === recap.memberId);
+  const compactPeriod = formatCompactPeriodLabel(recap);
+  const visibleTracks = showAllTracks
+    ? recap.topTracks
+    : recap.topTracks.slice(0, 3);
 
   const handleCommentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,39 +108,12 @@ export function RecapCard({
               </span>
             </div>
             <p className="font-telemetry truncate text-[11px] text-[#A5B4FC]/80">
-              @{recap.member.username} • {recap.periodLabel}
+              @{recap.member.username} • {compactPeriod}
             </p>
           </div>
         </Link>
 
         <div className="flex shrink-0 items-center gap-2">
-          {isOwner && (
-            <div className="flex items-center gap-1">
-              {onEditRecap && (
-                <button
-                  type="button"
-                  onClick={() => onEditRecap(recap)}
-                  title="Edit recap"
-                  aria-label="Edit recap"
-                  className="rounded-lg bg-violet-500/10 p-1.5 text-[#CBD5E1] transition hover:bg-violet-500/25 hover:text-white"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-              )}
-              {onDeleteRecap && (
-                <button
-                  type="button"
-                  onClick={() => onDeleteRecap(recap.id)}
-                  title="Delete recap"
-                  aria-label="Delete recap"
-                  className="rounded-lg bg-violet-500/10 p-1.5 text-[#CBD5E1] transition hover:bg-rose-500/20 hover:text-rose-300"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          )}
-
           <div className="flex flex-col items-end gap-1">
             <span
               className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
@@ -130,10 +124,58 @@ export function RecapCard({
             >
               {recap.platform}
             </span>
-            <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[10px] font-semibold capitalize text-[#A5B4FC]">
-              {recap.timeframe}
-            </span>
           </div>
+
+          {isOwner && (onEditRecap || onDeleteRecap) && (
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                title="Recap actions"
+                aria-label="Recap actions"
+                aria-expanded={menuOpen}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-violet-500/20 bg-violet-500/10 text-[#CBD5E1] transition hover:border-violet-400/45 hover:bg-violet-500/20 hover:text-white"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 z-20 mt-1.5 w-36 overflow-hidden rounded-xl border border-violet-500/25 bg-[#111226]/98 p-1 shadow-2xl backdrop-blur-xl"
+                >
+                  {onEditRecap && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onEditRecap(recap);
+                      }}
+                      className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[#CBD5E1] transition hover:bg-violet-500/15 hover:text-white"
+                    >
+                      <Pencil className="h-3.5 w-3.5 text-[#38BDF8]" />
+                      Edit
+                    </button>
+                  )}
+                  {onDeleteRecap && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onDeleteRecap(recap.id);
+                      }}
+                      className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-rose-300 transition hover:bg-rose-500/15"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -231,6 +273,39 @@ export function RecapCard({
               {recap.totalStreams.toLocaleString()}x STREAMS
             </span>
           </div>
+
+          {recap.topTracks.length > 0 && (
+            <div className="mt-3 space-y-1 rounded-xl border border-violet-500/[0.12] bg-[#090914]/55 p-2.5">
+              {visibleTracks.map((t, idx) => (
+                <div
+                  key={`${t.title}-${idx}`}
+                  className="flex items-center justify-between gap-2 text-[11px]"
+                >
+                  <span className="min-w-0 truncate text-[#F8FAFC]">
+                    <span className="font-telemetry mr-1.5 text-[#A5B4FC]/60">
+                      {idx + 1}.
+                    </span>
+                    {t.title}
+                  </span>
+                  <span className="shrink-0 truncate text-[#CBD5E1]/65">
+                    {t.artist}
+                  </span>
+                </div>
+              ))}
+              {recap.topTracks.length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllTracks((prev) => !prev)}
+                  className="inline-flex items-center gap-1 pt-0.5 text-[11px] font-semibold text-[#A5B4FC] transition hover:text-[#38BDF8]"
+                >
+                  <Music2 className="h-3 w-3" />
+                  {showAllTracks
+                    ? "Show top 3 tracks"
+                    : `+ Show all ${recap.topTracks.length} tracks`}
+                </button>
+              )}
+            </div>
+          )}
 
           {recap.caption && (
             <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-[#CBD5E1]">

@@ -1,16 +1,27 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { AlertCircle, Lock, ShieldCheck, X } from "lucide-react";
 import { DiscordIcon } from "./DiscordIcon";
+import { OnboardingTour } from "./OnboardingTour";
 import type { MemberSummary } from "@/lib/types";
 
 interface AuthContextValue {
   member: MemberSummary | null;
+  recapCount: number;
   discordOAuthConfigured: boolean;
   guildGateEnabled: boolean;
   loading: boolean;
   authError: string | null;
+  tourOpen: boolean;
+  openTour: () => void;
+  closeTour: () => void;
   openAuthModal: (reason?: string) => void;
   closeAuthModal: () => void;
   clearAuthError: () => void;
@@ -19,6 +30,8 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+const TOUR_STORAGE_KEY = "recappium_tour_done";
 
 const ERROR_MESSAGES: Record<string, string> = {
   missing_oauth_config:
@@ -37,12 +50,14 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [member, setMember] = useState<MemberSummary | null>(null);
+  const [recapCount, setRecapCount] = useState(0);
   const [discordOAuthConfigured, setDiscordOAuthConfigured] = useState(false);
   const [guildGateEnabled, setGuildGateEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalReason, setModalReason] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
 
   const refreshSession = useCallback(async () => {
     try {
@@ -50,6 +65,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!res.ok) return;
       const data = await res.json();
       setMember(data.member ?? null);
+      setRecapCount(typeof data.recapCount === "number" ? data.recapCount : 0);
       setDiscordOAuthConfigured(Boolean(data.discordOAuthConfigured));
       setGuildGateEnabled(Boolean(data.guildGateEnabled));
     } finally {
@@ -60,6 +76,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshSession();
   }, [refreshSession]);
+
+  // Auto-launch once on first login when recappium_tour_done is unset AND member has 0 recaps
+  useEffect(() => {
+    if (loading || !member || recapCount > 0) return;
+    if (typeof window === "undefined") return;
+    const done = window.localStorage.getItem(TOUR_STORAGE_KEY);
+    if (!done) {
+      const timer = setTimeout(() => setTourOpen(true), 450);
+      return () => clearTimeout(timer);
+    }
+  }, [loading, member, recapCount]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -76,6 +103,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const openTour = useCallback(() => {
+    setTourOpen(true);
+  }, []);
+
+  const closeTour = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(TOUR_STORAGE_KEY, "true");
+    }
+    setTourOpen(false);
+  }, []);
+
   const openAuthModal = useCallback((reason?: string) => {
     setModalReason(reason ?? null);
     setModalOpen(true);
@@ -89,6 +127,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     await fetch("/api/auth/session", { method: "DELETE" });
     setMember(null);
+    setRecapCount(0);
+    setTourOpen(false);
   };
 
   const errorMessage = authError
@@ -99,10 +139,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         member,
+        recapCount,
         discordOAuthConfigured,
         guildGateEnabled,
         loading,
         authError,
+        tourOpen,
+        openTour,
+        closeTour,
         openAuthModal,
         closeAuthModal,
         clearAuthError: () => setAuthError(null),
@@ -111,6 +155,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+
+      <OnboardingTour open={tourOpen} onClose={closeTour} />
 
       {modalOpen && (
         <div
@@ -174,12 +220,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#5865F2] px-4 py-3 text-sm font-bold text-white shadow-glowBlurple transition hover:bg-[#4752C4]"
             >
               <DiscordIcon className="h-5 w-5" />
-              Login with Discord
+              Continue with Discord
             </a>
-
-            <p className="mt-3 text-center text-[11px] text-zinc-500">
-              You will be redirected to Discord’s official OAuth2 authorization screen.
-            </p>
           </div>
         </div>
       )}
@@ -189,6 +231,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
 }

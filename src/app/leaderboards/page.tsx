@@ -25,8 +25,12 @@ import {
   SpinningVinylRing,
 } from "@/components/MicroEffects";
 import { MusicTwinWidget } from "@/components/MusicTwinWidget";
-import { WeekTabs } from "@/components/WeekTabs";
-import { getCurrentCalendarWeek } from "@/lib/weeks";
+import { WeekDropdownSelector } from "@/components/WeekDropdownSelector";
+import {
+  getCalendarWeeksForMonth,
+  getCurrentCalendarWeek,
+  parseMonthYear,
+} from "@/lib/weeks";
 import type {
   ListenerAvatar,
   MemberSummary,
@@ -155,11 +159,18 @@ export default function LeaderboardsPage() {
   const scopeLabel = useMemo(() => {
     if (timeframe === "all" && monthYear === "all") return "All Time Archive";
     if (timeframe === "weekly" && weekNumber !== "all") {
-      return `Week ${weekNumber} • ${monthYear === "all" ? "Current Month" : formatMonthLabel(monthYear)}`;
+      const targetYm = monthYear === "all" ? currentWeek.monthYear : monthYear;
+      const parsed = parseMonthYear(targetYm);
+      if (parsed) {
+        const weeks = getCalendarWeeksForMonth(parsed.year, parsed.monthIndex);
+        const match = weeks.find((w) => String(w.weekNumber) === weekNumber);
+        if (match) return `${match.dropLabel} • ${formatMonthLabel(targetYm)}`;
+      }
+      return `Week ${weekNumber} • ${formatMonthLabel(targetYm)}`;
     }
     if (monthYear !== "all") return `Full Month • ${formatMonthLabel(monthYear)}`;
     return timeframe === "monthly" ? "Monthly Recaps" : "Weekly Recaps";
-  }, [timeframe, monthYear, weekNumber]);
+  }, [timeframe, monthYear, weekNumber, currentWeek.monthYear]);
 
   const categoryTabs: {
     id: LeaderboardTab;
@@ -192,52 +203,20 @@ export default function LeaderboardsPage() {
               </p>
             </div>
 
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="no-scrollbar inline-flex w-full overflow-x-auto rounded-xl border border-violet-500/20 bg-[#090914]/80 p-1 sm:w-auto">
-                {(["all", "weekly", "monthly"] as const).map((tf) => (
-                  <button
-                    key={tf}
-                    onClick={() => {
-                      setTimeframe(tf);
-                      if (tf !== "weekly") setWeekNumber("all");
-                    }}
-                    className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold capitalize transition sm:flex-initial ${
-                      timeframe === tf
-                        ? "btn-primary-gradient"
-                        : "text-[#CBD5E1]/75 hover:text-white"
-                    }`}
-                  >
-                    {tf === "all" ? "All Time" : tf}
-                  </button>
-                ))}
-              </div>
-
-              <select
-                value={monthYear}
-                onChange={(e) => {
-                  setMonthYear(e.target.value);
-                  setWeekNumber("all");
+            <div className="w-full sm:w-auto">
+              <WeekDropdownSelector
+                timeframe={timeframe}
+                monthYear={monthYear}
+                weekNumber={weekNumber}
+                availableMonths={insights?.availableMonths ?? []}
+                onChange={(next) => {
+                  setTimeframe(next.timeframe);
+                  setMonthYear(next.monthYear);
+                  setWeekNumber(next.weekNumber);
                 }}
-                aria-label="Filter insights by month"
-                className="w-full min-w-0 rounded-xl border border-violet-500/20 bg-[#090914]/80 px-3 py-2 text-base font-semibold text-[#F8FAFC] outline-none focus:border-[#8B5CF6] sm:w-auto sm:text-xs"
-              >
-                <option value="all">All Months</option>
-                {(insights?.availableMonths ?? []).map((m) => (
-                  <option key={m} value={m}>
-                    {formatMonthLabel(m)}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
-
-          {timeframe === "weekly" && (
-            <WeekTabs
-              monthYear={monthYear}
-              weekNumber={weekNumber}
-              onSelectWeek={setWeekNumber}
-            />
-          )}
 
           {/* 4 Category Sub-Tabs */}
           <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto border-t border-violet-500/[0.14] pt-4 sm:flex-wrap sm:overflow-visible">

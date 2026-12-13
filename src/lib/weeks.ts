@@ -3,13 +3,16 @@ export interface CalendarWeek {
   monthYear: string; // e.g. "2026-12"
   startDate: string; // "2026-12-07"
   endDate: string; // "2026-12-13"
+  sundayShort: string; // "Dec 13"
+  dropLabel: string; // "Week 2 • Dec 13"
   shortRange: string; // "Dec 7 – Dec 13"
   fullRange: string; // "Mon, Dec 7 – Sun, Dec 13"
   periodLabel: string; // "Week 2 • Mon, Dec 7 – Sun, Dec 13, 2026"
-  tabLabel: string; // "Week 2 (Dec 7 – Dec 13)"
+  tabLabel: string; // "Week 2 • Dec 13"
   isCurrent: boolean;
-  isLocked: boolean;
-  unlocksOnLabel: string; // e.g. "Mon, Dec 14, 2026"
+  isLocked: boolean; // Locked Mon–Sat; unlocks on Sunday (endDate)
+  unlocksOnLabel: string; // e.g. "Sun, Dec 20, 2026"
+  unlockNote: string; // e.g. "Wait until Sunday, Dec 20 so your full Week 3 stats are complete"
 }
 
 const SHORT_MONTHS = [
@@ -92,7 +95,8 @@ export function getMonthYearDisplay(monthYear: string): string {
 /**
  * Computes all full 7-day Monday–Sunday calendar weeks assigned to `(year, monthIndex)`
  * using the ISO-8601 majority-of-days (Thursday) rule so weeks are never split across months.
- * Any week whose Monday startDate is after `today` is marked `isLocked: true`.
+ * Sunday-only drop rule: each week remains locked Monday–Saturday (`todayIso < endIso`)
+ * and unlocks automatically on Sunday (`endDate`, the final day of that week).
  */
 export function getCalendarWeeksForMonth(
   year: number,
@@ -115,22 +119,27 @@ export function getCalendarWeeksForMonth(
       const weekNumber = weeks.length + 1;
       const startIso = toIsoLocalDate(cursorMonday);
       const endIso = toIsoLocalDate(sunday);
-      const shortRange = `${SHORT_MONTHS[cursorMonday.getMonth()]} ${cursorMonday.getDate()} – ${SHORT_MONTHS[sunday.getMonth()]} ${sunday.getDate()}`;
-      const fullRange = `Mon, ${SHORT_MONTHS[cursorMonday.getMonth()]} ${cursorMonday.getDate()} – Sun, ${SHORT_MONTHS[sunday.getMonth()]} ${sunday.getDate()}`;
-      const unlocksOnLabel = `Mon, ${SHORT_MONTHS[cursorMonday.getMonth()]} ${cursorMonday.getDate()}, ${cursorMonday.getFullYear()}`;
+      const sundayShort = `${SHORT_MONTHS[sunday.getMonth()]} ${sunday.getDate()}`;
+      const dropLabel = `Week ${weekNumber} • ${sundayShort}`;
+      const shortRange = `${SHORT_MONTHS[cursorMonday.getMonth()]} ${cursorMonday.getDate()} – ${sundayShort}`;
+      const fullRange = `Mon, ${SHORT_MONTHS[cursorMonday.getMonth()]} ${cursorMonday.getDate()} – Sun, ${sundayShort}`;
+      const unlocksOnLabel = `Sun, ${sundayShort}, ${sunday.getFullYear()}`;
 
       weeks.push({
         weekNumber,
         monthYear: formatMonthYear(year, monthIndex),
         startDate: startIso,
         endDate: endIso,
+        sundayShort,
+        dropLabel,
         shortRange,
         fullRange,
         periodLabel: `Week ${weekNumber} • ${fullRange}, ${thursday.getFullYear()}`,
-        tabLabel: `Week ${weekNumber} (${shortRange})`,
+        tabLabel: dropLabel,
         isCurrent: startIso === currentMondayIso,
-        isLocked: todayIso < startIso,
+        isLocked: todayIso < endIso,
         unlocksOnLabel,
+        unlockNote: `Wait until Sunday, ${sundayShort} so your full Week ${weekNumber} stats are complete`,
       });
     }
     cursorMonday = addDays(cursorMonday, 7);
@@ -160,6 +169,31 @@ export function getPreviousCalendarWeek(today: Date = new Date()): CalendarWeek 
   );
   const prevMondayIso = toIsoLocalDate(getMondayOfWeek(prevDate));
   return weeks.find((w) => w.startDate === prevMondayIso) || weeks[weeks.length - 1];
+}
+
+export function getDefaultUploadWeek(today: Date = new Date()): CalendarWeek {
+  const current = getCurrentCalendarWeek(today);
+  return current.isLocked ? getPreviousCalendarWeek(today) : current;
+}
+
+export function getDropCountdownLabel(
+  week: CalendarWeek,
+  now: Date = new Date()
+): string {
+  const [y, m, d] = week.endDate.split("-").map(Number);
+  if (!y || !m || !d) return "Opens Sunday";
+  const unlockAt = new Date(y, m - 1, d, 0, 0, 0, 0);
+  const diffMs = unlockAt.getTime() - now.getTime();
+  if (diffMs <= 0) return "Open today";
+
+  const totalHours = Math.floor(diffMs / (1000 * 60 * 60));
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  if (days > 0) {
+    return `Opens in ${days}d ${hours}h`;
+  }
+  const mins = Math.max(1, Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60)));
+  return `Opens in ${hours}h ${mins}m`;
 }
 
 export function getRecentMonthYears(
@@ -192,6 +226,7 @@ export function recapMatchesCalendarWeek(
   const label = normDash(recap.periodLabel);
   const shortNorm = normDash(week.shortRange);
   if (label.includes(shortNorm)) return true;
+  if (label.includes(week.sundayShort.toLowerCase())) return true;
   if (
     recap.monthYear === week.monthYear &&
     new RegExp(`\\bweek\\s*${week.weekNumber}\\b`, "i").test(label)
@@ -201,16 +236,37 @@ export function recapMatchesCalendarWeek(
   return false;
 }
 
+export function formatCompactPeriodLabel(recap: {
+  timeframe: string;
+  monthYear: string;
+  periodLabel: string;
+}): string {
+  if (recap.timeframe === "weekly") {
+    const parsed = parseMonthYear(recap.monthYear);
+    if (parsed) {
+      const weeks = getCalendarWeeksForMonth(parsed.year, parsed.monthIndex);
+      const matched = weeks.find((w) => recapMatchesCalendarWeek(recap, w));
+      if (matched) return matched.dropLabel;
+    }
+  }
+  return recap.periodLabel;
+}
+
 /**
  * Checks whether a weekly recap's target calendar week (or future month) is still locked
- * until its Monday start date.
+ * until its Sunday drop date (final day of the Monday–Sunday week).
  */
 export function checkWeekUnlockStatus(
   timeframe: "weekly" | "monthly",
   periodLabel: string,
   monthYear: string,
   today: Date = new Date()
-): { locked: boolean; unlocksOnLabel?: string; weekLabel?: string } {
+): {
+  locked: boolean;
+  unlocksOnLabel?: string;
+  weekLabel?: string;
+  unlockNote?: string;
+} {
   if (timeframe !== "weekly") {
     return { locked: false };
   }
@@ -227,7 +283,8 @@ export function checkWeekUnlockStatus(
     return {
       locked: matched.isLocked,
       unlocksOnLabel: matched.unlocksOnLabel,
-      weekLabel: matched.tabLabel,
+      weekLabel: matched.dropLabel,
+      unlockNote: matched.unlockNote,
     };
   }
 
@@ -238,6 +295,7 @@ export function checkWeekUnlockStatus(
       locked: true,
       unlocksOnLabel: weeks[0].unlocksOnLabel,
       weekLabel: getMonthYearDisplay(monthYear),
+      unlockNote: weeks[0].unlockNote,
     };
   }
 
@@ -249,23 +307,10 @@ export function formatWebhookTimeframeValue(
   periodLabel: string,
   monthYear?: string
 ): string {
-  if (timeframe === "monthly") {
-    return `Monthly • ${periodLabel}`;
-  }
-  if (/\bmon,/i.test(periodLabel) || /\bweek\s*\d+/i.test(periodLabel)) {
-    return `Weekly • ${periodLabel}`;
-  }
-  if (monthYear) {
-    const parsed = parseMonthYear(monthYear);
-    if (parsed) {
-      const weeks = getCalendarWeeksForMonth(parsed.year, parsed.monthIndex);
-      const matched = weeks.find((w) =>
-        recapMatchesCalendarWeek({ timeframe, monthYear, periodLabel }, w)
-      );
-      if (matched) {
-        return `Weekly • ${matched.periodLabel}`;
-      }
-    }
-  }
-  return `Weekly • ${periodLabel}`;
+  const cleanLabel = periodLabel?.trim();
+  const base =
+    timeframe === "monthly"
+      ? `Monthly • ${cleanLabel || (monthYear ? getMonthYearDisplay(monthYear) : "This Month")}`
+      : `Weekly • ${cleanLabel || "This Week"}`;
+  return base.slice(0, 250);
 }

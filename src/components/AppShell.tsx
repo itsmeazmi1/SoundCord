@@ -2,17 +2,16 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronDown,
   Flame,
+  HelpCircle,
   LogOut,
   Menu,
-  PlusCircle,
   Star,
   Trophy,
   User,
-  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
@@ -20,22 +19,20 @@ import { DiscordIcon } from "./DiscordIcon";
 import { RecapPiumBrandMark } from "./MicroEffects";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Server Feed", icon: Flame },
-  { href: "/leaderboards", label: "Leaderboards", icon: Trophy },
-  { href: "/reviews", label: "Reviews", icon: Star },
-  { href: "/members", label: "Members", icon: Users },
-  { href: "/upload", label: "Upload", icon: PlusCircle },
+  { href: "/", label: "Feed", icon: Flame, tourStep: undefined },
+  { href: "/leaderboards", label: "Leaderboards", icon: Trophy, tourStep: 2 },
+  { href: "/reviews", label: "Reviews", icon: Star, tourStep: 3 },
 ];
 
 export function AppShell({
   children,
-  onOpenUpload,
 }: {
   children: React.ReactNode;
   onOpenUpload?: () => void;
 }) {
   const pathname = usePathname();
-  const { member, loading, openAuthModal, logout } = useAuth();
+  const router = useRouter();
+  const { member, loading, logout, openTour } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -54,17 +51,14 @@ export function AppShell({
     setMobileNavOpen(false);
   }, [pathname]);
 
-  const handleUploadClick = (e: React.MouseEvent) => {
-    if (!member) {
-      e.preventDefault();
-      setMobileNavOpen(false);
-      openAuthModal("Sign in with Discord to upload your Tunesimo or stats.fm recap.");
-      return;
-    }
-    if (onOpenUpload) {
-      e.preventDefault();
-      setMobileNavOpen(false);
-      onOpenUpload();
+  const handleReplayGuide = () => {
+    setMenuOpen(false);
+    setMobileNavOpen(false);
+    if (pathname !== "/") {
+      router.push("/");
+      setTimeout(() => openTour(), 250);
+    } else {
+      openTour();
     }
   };
 
@@ -88,7 +82,7 @@ export function AppShell({
       </div>
 
       <div className="relative flex min-h-screen flex-col pb-10">
-        {/* Unified Sleek Translucent Dark-Indigo Top Navigation Bar */}
+        {/* Streamlined Translucent Top Navigation (3 Core Tabs + Avatar) */}
         <header className="sticky top-0 z-30 border-b border-violet-500/[0.16] bg-[#0b0c1c]/85 backdrop-blur-xl">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
             {/* Brand Mark */}
@@ -104,8 +98,8 @@ export function AppShell({
               </div>
             </Link>
 
-            {/* Primary Navigation Links with Active Underline Indicators (Desktop) */}
-            <nav className="hidden items-center gap-1 md:flex">
+            {/* Primary Navigation Links (Feed, Leaderboards, Reviews) */}
+            <nav className="hidden items-center gap-1.5 md:flex">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active =
@@ -117,8 +111,8 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={item.href === "/upload" ? handleUploadClick : undefined}
-                    className={`relative flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                    data-tour-step={item.tourStep}
+                    className={`relative flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
                       active
                         ? "text-[#F8FAFC]"
                         : "text-[#CBD5E1]/75 hover:bg-violet-500/[0.08] hover:text-[#F8FAFC]"
@@ -145,78 +139,77 @@ export function AppShell({
               })}
             </nav>
 
-            {/* Right Session Controls + Mobile Drawer Toggle */}
+            {/* Far Right: Logged-in Discord Avatar Dropdown OR Login */}
             <div className="flex shrink-0 items-center gap-2">
               {loading ? (
-                <div className="h-9 w-24 animate-pulse rounded-xl bg-violet-500/10 sm:w-36" />
+                <div className="h-9 w-24 animate-pulse rounded-xl bg-violet-500/10 sm:w-32" />
               ) : member ? (
-                <>
-                  <Link
-                    href="/upload"
-                    onClick={handleUploadClick}
-                    className="btn-primary-gradient hidden items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold sm:inline-flex"
+                <div className="relative" ref={dropdownRef}>
+                  <button
+                    type="button"
+                    data-tour-step="4"
+                    onClick={() => setMenuOpen((prev) => !prev)}
+                    aria-expanded={menuOpen}
+                    aria-haspopup="menu"
+                    className="flex min-h-[40px] items-center gap-2 rounded-xl border border-violet-500/25 bg-[#111226]/90 px-2.5 py-1.5 text-xs font-semibold text-[#F8FAFC] transition hover:border-violet-400/50 hover:bg-[#171936]"
                   >
-                    <PlusCircle className="h-3.5 w-3.5" />
-                    <span>Upload Recap</span>
-                  </Link>
+                    <img
+                      src={member.avatarUrl}
+                      alt={member.username}
+                      className="h-6 w-6 rounded-full object-cover ring-1 ring-violet-400/50"
+                    />
+                    <span className="hidden max-w-[120px] truncate sm:inline">
+                      @{member.username}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-[#A5B4FC]" />
+                  </button>
 
-                  <div className="relative" ref={dropdownRef}>
-                    <button
-                      type="button"
-                      onClick={() => setMenuOpen((prev) => !prev)}
-                      aria-expanded={menuOpen}
-                      aria-haspopup="menu"
-                      className="flex min-h-[40px] items-center gap-2 rounded-xl border border-violet-500/25 bg-[#111226]/90 px-2.5 py-1.5 text-xs font-semibold text-[#F8FAFC] transition hover:border-violet-400/50 hover:bg-[#171936]"
+                  {menuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 mt-2 w-52 overflow-hidden rounded-2xl border border-violet-500/25 bg-[#111226]/95 p-1.5 shadow-2xl backdrop-blur-xl"
                     >
-                      <img
-                        src={member.avatarUrl}
-                        alt={member.username}
-                        className="h-6 w-6 rounded-full object-cover ring-1 ring-violet-400/50"
-                      />
-                      <span className="hidden max-w-[120px] truncate sm:inline">
-                        @{member.username}
-                      </span>
-                      <ChevronDown className="h-3.5 w-3.5 text-[#A5B4FC]" />
-                    </button>
-
-                    {menuOpen && (
-                      <div
-                        role="menu"
-                        className="absolute right-0 mt-2 w-52 overflow-hidden rounded-2xl border border-violet-500/25 bg-[#111226]/95 p-1.5 shadow-2xl backdrop-blur-xl"
-                      >
-                        <div className="border-b border-violet-500/[0.14] px-3 py-2">
-                          <p className="truncate text-xs font-bold text-[#F8FAFC]">
-                            {member.displayName}
-                          </p>
-                          <p className="truncate text-[11px] text-[#A5B4FC]">
-                            @{member.username}
-                          </p>
-                        </div>
-                        <Link
-                          href={`/profile/${member.discordId || member.id}`}
-                          role="menuitem"
-                          onClick={() => setMenuOpen(false)}
-                          className="mt-1 flex min-h-[44px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#CBD5E1] transition hover:bg-violet-500/15 hover:text-white"
-                        >
-                          <User className="h-3.5 w-3.5 text-[#38BDF8]" />
-                          My Profile
-                        </Link>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={async () => {
-                            setMenuOpen(false);
-                            await logout();
-                          }}
-                          className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-rose-300 transition hover:bg-rose-500/15"
-                        >
-                          <LogOut className="h-3.5 w-3.5" />
-                          Log Out
-                        </button>
+                      <div className="border-b border-violet-500/[0.14] px-3 py-2">
+                        <p className="truncate text-xs font-bold text-[#F8FAFC]">
+                          {member.displayName}
+                        </p>
+                        <p className="truncate text-[11px] text-[#A5B4FC]">
+                          @{member.username}
+                        </p>
                       </div>
-                    )}
-                  </div>
-                </>
+                      <Link
+                        href={`/profile/${member.discordId || member.id}`}
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="mt-1 flex min-h-[44px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#CBD5E1] transition hover:bg-violet-500/15 hover:text-white"
+                      >
+                        <User className="h-3.5 w-3.5 text-[#38BDF8]" />
+                        My Profile
+                      </Link>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={handleReplayGuide}
+                        className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[#CBD5E1] transition hover:bg-violet-500/15 hover:text-white"
+                      >
+                        <HelpCircle className="h-3.5 w-3.5 text-[#A78BFA]" />
+                        Replay Guide
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={async () => {
+                          setMenuOpen(false);
+                          await logout();
+                        }}
+                        className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-rose-300 transition hover:bg-rose-500/15"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        Sign Out
+                      </button>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <a
                   href="/api/auth/discord"
@@ -242,7 +235,7 @@ export function AppShell({
 
           {/* Mobile Compact Scrollable Pill Strip (< md) */}
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-violet-500/[0.12] px-3 py-2 md:hidden">
-            {NAV_ITEMS.filter((item) => item.href !== "/upload").map((item) => {
+            {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active =
                 item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
@@ -250,21 +243,22 @@ export function AppShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-bold transition ${
+                  data-tour-step={item.tourStep}
+                  className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 text-xs font-bold transition ${
                     active
                       ? "btn-primary-gradient border-transparent"
                       : "border-violet-500/20 bg-[#111226]/75 text-[#CBD5E1]"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
-                  <span>{item.label === "Server Feed" ? "Feed" : item.label}</span>
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
             {member && (
               <Link
                 href={`/profile/${member.discordId || member.id}`}
-                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-bold transition ${
+                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 text-xs font-bold transition ${
                   pathname.startsWith("/profile")
                     ? "btn-primary-gradient border-transparent"
                     : "border-violet-500/20 bg-[#111226]/75 text-[#CBD5E1]"
@@ -292,11 +286,7 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={
-                      item.href === "/upload"
-                        ? handleUploadClick
-                        : () => setMobileNavOpen(false)
-                    }
+                    onClick={() => setMobileNavOpen(false)}
                     className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold transition ${
                       active
                         ? "btn-primary-gradient"
@@ -310,18 +300,28 @@ export function AppShell({
               })}
 
               {member && (
-                <Link
-                  href={`/profile/${member.discordId || member.id}`}
-                  onClick={() => setMobileNavOpen(false)}
-                  className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold transition ${
-                    pathname.startsWith("/profile")
-                      ? "btn-primary-gradient"
-                      : "border border-violet-500/15 bg-[#111226]/75 text-[#CBD5E1] hover:text-white"
-                  }`}
-                >
-                  <User className="h-4 w-4 shrink-0" />
-                  <span>My Profile</span>
-                </Link>
+                <>
+                  <Link
+                    href={`/profile/${member.discordId || member.id}`}
+                    onClick={() => setMobileNavOpen(false)}
+                    className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold transition ${
+                      pathname.startsWith("/profile")
+                        ? "btn-primary-gradient"
+                        : "border border-violet-500/15 bg-[#111226]/75 text-[#CBD5E1] hover:text-white"
+                    }`}
+                  >
+                    <User className="h-4 w-4 shrink-0" />
+                    <span>My Profile</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleReplayGuide}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-violet-500/15 bg-[#111226]/75 px-3.5 py-2.5 text-left text-sm font-bold text-[#CBD5E1] transition hover:text-white"
+                  >
+                    <HelpCircle className="h-4 w-4 shrink-0 text-[#A78BFA]" />
+                    <span>Replay Guide</span>
+                  </button>
+                </>
               )}
             </nav>
           )}

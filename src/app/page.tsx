@@ -8,10 +8,10 @@ import {
   Disc3,
   Filter,
   Flame,
+  Lock,
   Plus,
   Search,
   Sparkles,
-  Trophy,
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -26,26 +26,27 @@ import {
 import { RecapCard } from "@/components/RecapCard";
 import { RecapDetailModal } from "@/components/RecapDetailModal";
 import { EditRecapModal, UploadModal } from "@/components/UploadModal";
-import { WeekTabs } from "@/components/WeekTabs";
+import { WeekDropdownSelector } from "@/components/WeekDropdownSelector";
 import {
   getCurrentCalendarWeek,
+  getDefaultUploadWeek,
+  getDropCountdownLabel,
   getMonthYearDisplay,
   getPreviousCalendarWeek,
   type CalendarWeek,
 } from "@/lib/weeks";
 import type { MemberSummary, RecapDTO, ServerInsightsDTO } from "@/lib/types";
 
-function formatMonthLabel(ym: string): string {
-  const [y, m] = ym.split("-");
-  if (!y || !m) return ym;
-  const date = new Date(Number(y), Number(m) - 1, 1);
-  return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-}
-
 export default function ServerFeedPage() {
-  const { member, openAuthModal } = useAuth();
+  const { member, openAuthModal, refreshSession } = useAuth();
   const currentWeek = useMemo(() => getCurrentCalendarWeek(), []);
   const previousWeek = useMemo(() => getPreviousCalendarWeek(), []);
+  const defaultUploadWeek = useMemo(() => getDefaultUploadWeek(), []);
+  const dropOpen = !currentWeek.isLocked;
+  const dropCountdown = useMemo(
+    () => getDropCountdownLabel(currentWeek),
+    [currentWeek]
+  );
 
   const [recaps, setRecaps] = useState<RecapDTO[]>([]);
   const [currentWeekRecaps, setCurrentWeekRecaps] = useState<RecapDTO[]>([]);
@@ -65,7 +66,7 @@ export default function ServerFeedPage() {
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadInitialWeek, setUploadInitialWeek] = useState<CalendarWeek | null>(
-    currentWeek
+    defaultUploadWeek
   );
   const [selectedRecap, setSelectedRecap] = useState<RecapDTO | null>(null);
   const [editingRecap, setEditingRecap] = useState<RecapDTO | null>(null);
@@ -159,7 +160,7 @@ export default function ServerFeedPage() {
       .catch(() => {});
   }, [recaps]);
 
-  const handleUploadAction = (targetWeek: CalendarWeek = currentWeek) => {
+  const handleUploadAction = (targetWeek: CalendarWeek = defaultUploadWeek) => {
     if (!member) {
       openAuthModal("Log in with Discord to upload your Tunesimo or stats.fm recap.");
       return;
@@ -321,25 +322,60 @@ export default function ServerFeedPage() {
 
             <div className="relative flex flex-col justify-between gap-5 md:flex-row md:items-center lg:gap-6">
               <div className="min-w-0 space-y-3">
-                <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/35 bg-sky-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#38BDF8]">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#38BDF8] opacity-80" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#38BDF8]" />
-                  </span>
-                  <span>LIVE RECAP WINDOW</span>
-                  <EqualizerIcon className="h-3" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${
+                      dropOpen
+                        ? "border-sky-400/35 bg-sky-400/10 text-[#38BDF8]"
+                        : "border-amber-400/35 bg-amber-500/10 text-amber-200"
+                    }`}
+                  >
+                    {dropOpen ? (
+                      <>
+                        <span className="relative flex h-2 w-2">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#38BDF8] opacity-80" />
+                          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#38BDF8]" />
+                        </span>
+                        <span>
+                          LIVE RECAP DROP • {currentWeek.dropLabel.toUpperCase()}
+                        </span>
+                        <EqualizerIcon className="h-3" />
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-3 w-3 text-amber-300" />
+                        <span>
+                          NEXT RECAP • {currentWeek.dropLabel.toUpperCase()}
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  {!dropOpen && (
+                    <span className="font-telemetry rounded-full border border-violet-500/25 bg-[#090914]/80 px-3 py-1 text-[11px] font-bold text-[#A5B4FC]">
+                      {dropCountdown}
+                    </span>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
                   <h1 className="font-headline text-2xl uppercase leading-tight text-[#F8FAFC] sm:text-4xl md:text-5xl">
-                    WEEK {currentWeek.weekNumber} IS LIVE
+                    {dropOpen
+                      ? `WEEK ${currentWeek.weekNumber} DROP IS LIVE`
+                      : `WEEK ${currentWeek.weekNumber} IN PROGRESS`}
                   </h1>
-                  <p className="font-telemetry text-xs font-bold uppercase tracking-wide text-[#38BDF8] sm:text-base">
-                    {currentWeek.fullRange.toUpperCase()}{" "}
-                    <span className="text-[#A5B4FC]">
-                      — {getMonthYearDisplay(currentWeek.monthYear).toUpperCase()}
-                    </span>
-                  </p>
+                  {dropOpen ? (
+                    <p className="font-telemetry text-xs font-bold uppercase tracking-wide text-[#38BDF8] sm:text-base">
+                      {currentWeek.fullRange.toUpperCase()}{" "}
+                      <span className="text-[#A5B4FC]">
+                        — {getMonthYearDisplay(currentWeek.monthYear).toUpperCase()}
+                      </span>
+                    </p>
+                  ) : (
+                    <p className="text-xs font-medium text-amber-200/90 sm:text-sm">
+                      {currentWeek.unlockNote}.
+                    </p>
+                  )}
                 </div>
 
                 {/* Participation Counter + Overlapping Avatars + Progress Bar */}
@@ -382,24 +418,32 @@ export default function ServerFeedPage() {
                 </div>
               </div>
 
-              {/* Primary + Catch-Up CTAs */}
+              {/* Single Primary CTA + Catch-Up Link */}
               <div className="flex w-full shrink-0 flex-col items-stretch gap-2.5 md:w-auto md:items-end">
-                <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
-                  <button
-                    onClick={() => handleUploadAction(currentWeek)}
-                    className="btn-primary-gradient inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-extrabold uppercase tracking-tight sm:w-auto sm:text-sm"
-                  >
-                    <Plus className="h-4 w-4 stroke-[2.75]" />
-                    DROP THIS WEEK&apos;S RECAP
-                  </button>
-                  <Link
-                    href="/leaderboards"
-                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-violet-500/25 bg-[#090914]/60 px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#F8FAFC] transition hover:border-violet-400/50 hover:bg-[#171936] sm:w-auto"
-                  >
-                    <Trophy className="h-4 w-4 text-[#A5B4FC]" />
-                    Server Wrapped
-                  </Link>
-                </div>
+                <button
+                  type="button"
+                  data-tour-step="1"
+                  disabled={!dropOpen}
+                  onClick={() => handleUploadAction(currentWeek)}
+                  title={dropOpen ? "Drop this week's recap" : currentWeek.unlockNote}
+                  className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-extrabold uppercase tracking-tight sm:w-auto sm:text-sm ${
+                    dropOpen
+                      ? "btn-primary-gradient"
+                      : "cursor-not-allowed border border-violet-500/20 bg-[#090914]/75 text-slate-400 opacity-75"
+                  }`}
+                >
+                  {dropOpen ? (
+                    <>
+                      <Plus className="h-4 w-4 stroke-[2.75]" />
+                      Drop This Week&apos;s Recap
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="h-4 w-4 text-amber-400" />
+                      Opens Sunday, {currentWeek.sundayShort}
+                    </>
+                  )}
+                </button>
 
                 <button
                   type="button"
@@ -407,11 +451,11 @@ export default function ServerFeedPage() {
                   className="inline-flex items-center justify-center gap-1.5 py-1 text-xs font-medium text-[#CBD5E1]/80 transition hover:text-[#38BDF8] md:justify-end"
                 >
                   <span>
-                    Missed{" "}
+                    {dropOpen ? "Missed" : "Catch up on"}{" "}
                     <span className="font-telemetry text-[#A5B4FC]">
-                      {previousWeek.tabLabel}
+                      {previousWeek.dropLabel}
                     </span>
-                    ? Catch up here
+                    ? Upload here
                   </span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -507,58 +551,23 @@ export default function ServerFeedPage() {
           </section>
         </div>
 
-        {/* Filter Bar */}
+        {/* Compact Filter Bar (Single Week Dropdown + Search + App/Member) */}
         <section className="glass-card rounded-2xl p-4 sm:p-5">
-          <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
-            {/* Tabs: Timeframe & Platform */}
-            <div className="no-scrollbar flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible">
-              <div className="inline-flex shrink-0 rounded-xl border border-violet-500/20 bg-[#090914]/75 p-1">
-                {(["all", "weekly", "monthly"] as const).map((tf) => (
-                  <button
-                    key={tf}
-                    onClick={() => {
-                      setTimeframe(tf);
-                      if (tf !== "weekly") setWeekNumber("all");
-                    }}
-                    className={`min-h-[36px] whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold capitalize transition sm:px-3.5 ${
-                      timeframe === tf
-                        ? "btn-primary-gradient"
-                        : "text-[#CBD5E1]/75 hover:text-white"
-                    }`}
-                  >
-                    {tf}
-                  </button>
-                ))}
-              </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
+            <WeekDropdownSelector
+              timeframe={timeframe}
+              monthYear={monthYear}
+              weekNumber={weekNumber}
+              availableMonths={availableMonths}
+              onChange={(next) => {
+                setTimeframe(next.timeframe);
+                setMonthYear(next.monthYear);
+                setWeekNumber(next.weekNumber);
+              }}
+            />
 
-              <div className="inline-flex shrink-0 rounded-xl border border-violet-500/20 bg-[#090914]/75 p-1">
-                {(["all", "tunesimo", "stats.fm"] as const).map((plat) => (
-                  <button
-                    key={plat}
-                    onClick={() => setPlatform(plat)}
-                    className={`min-h-[36px] whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition sm:px-3.5 ${
-                      platform === plat
-                        ? plat === "tunesimo"
-                          ? "bg-violet-500 text-white shadow-glowGreen"
-                          : plat === "stats.fm"
-                            ? "bg-blue-500 text-white shadow-glowBlurple"
-                            : "bg-violet-500/25 text-[#F8FAFC]"
-                        : "text-[#CBD5E1]/75 hover:text-white"
-                    }`}
-                  >
-                    {plat === "all"
-                      ? "All Apps"
-                      : plat === "tunesimo"
-                        ? "Tunesimo"
-                        : "stats.fm"}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Member, Month/Year & Search */}
             <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
-              <div className="relative w-full min-w-0 sm:w-52 sm:flex-none">
+              <div className="relative w-full min-w-0 sm:w-48 sm:flex-none">
                 <Search className="pointer-events-none absolute left-3 top-3 h-3.5 w-3.5 text-[#A5B4FC]/60 sm:top-2.5" />
                 <input
                   type="text"
@@ -568,6 +577,19 @@ export default function ServerFeedPage() {
                   className="w-full rounded-xl border border-violet-500/20 bg-[#090914]/80 py-2 pl-8 pr-3 text-base text-[#F8FAFC] placeholder-slate-500 outline-none focus:border-[#8B5CF6] sm:text-xs"
                 />
               </div>
+
+              <select
+                value={platform}
+                onChange={(e) =>
+                  setPlatform(e.target.value as "all" | "tunesimo" | "stats.fm")
+                }
+                aria-label="Filter by app"
+                className="w-full min-w-0 rounded-xl border border-violet-500/20 bg-[#090914]/80 px-3 py-2 text-base font-medium text-[#CBD5E1] outline-none focus:border-[#3B82F6] sm:w-auto sm:text-xs"
+              >
+                <option value="all">All Apps</option>
+                <option value="stats.fm">stats.fm</option>
+                <option value="tunesimo">Tunesimo</option>
+              </select>
 
               <select
                 value={memberId}
@@ -582,35 +604,8 @@ export default function ServerFeedPage() {
                   </option>
                 ))}
               </select>
-
-              <select
-                value={monthYear}
-                onChange={(e) => {
-                  setMonthYear(e.target.value);
-                  setWeekNumber("all");
-                }}
-                aria-label="Filter by month"
-                className="w-full min-w-0 rounded-xl border border-violet-500/20 bg-[#090914]/80 px-3 py-2 text-base font-medium text-[#CBD5E1] outline-none focus:border-[#3B82F6] sm:w-auto sm:text-xs"
-              >
-                <option value="all">All Months</option>
-                {availableMonths.map((m) => (
-                  <option key={m} value={m}>
-                    {formatMonthLabel(m)}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
-
-          {timeframe === "weekly" && (
-            <div className="mt-3.5">
-              <WeekTabs
-                monthYear={monthYear}
-                weekNumber={weekNumber}
-                onSelectWeek={setWeekNumber}
-              />
-            </div>
-          )}
         </section>
 
         <SoundwaveDivider />
@@ -626,28 +621,44 @@ export default function ServerFeedPage() {
             ))}
           </div>
         ) : recaps.length === 0 ? (
-          <div className="glass-card flex flex-col items-center justify-center rounded-2xl py-16 text-center">
-            <Filter className="mb-3 h-10 w-10 text-[#A5B4FC]/60" />
+          <div className="glass-card flex flex-col items-center justify-center rounded-2xl px-4 py-14 text-center">
+            <Filter className="mb-3 h-9 w-9 text-[#A5B4FC]/60" />
             <h3 className="font-headline text-lg text-[#F8FAFC]">
-              No recaps match those filters
+              No recaps for this selection yet
             </h3>
-            <p className="mt-1 text-sm text-[#CBD5E1]">
-              Try clearing a filter or upload the first wrap for this period.
+            <p className="mt-1 max-w-md text-sm text-[#CBD5E1]">
+              {platform === "all" && memberId === "all" && !search.trim()
+                ? dropOpen
+                  ? `Be the first to drop a recap for ${currentWeek.dropLabel}.`
+                  : "Browse past Sunday recaps or check back when Sunday's drop opens."
+                : "Try resetting your filters to see all archived community recaps."}
             </p>
-            <button
-              onClick={() => {
-                setTimeframe("all");
-                setPlatform("all");
-                setMemberId("all");
-                setMonthYear("all");
-                setWeekNumber("all");
-                setSearch("");
-              }}
-              className="btn-primary-gradient mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Reset Filters
-            </button>
+            {platform === "all" && memberId === "all" && !search.trim() && dropOpen ? (
+              <button
+                type="button"
+                onClick={() => handleUploadAction(currentWeek)}
+                className="btn-primary-gradient mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-extrabold uppercase"
+              >
+                <Plus className="h-4 w-4" />
+                Drop This Week&apos;s Recap
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setTimeframe("all");
+                  setPlatform("all");
+                  setMemberId("all");
+                  setMonthYear("all");
+                  setWeekNumber("all");
+                  setSearch("");
+                }}
+                className="btn-primary-gradient mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-extrabold uppercase"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                View All Archive
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
@@ -674,6 +685,7 @@ export default function ServerFeedPage() {
         onClose={() => setUploadOpen(false)}
         onSuccess={() => {
           fetchFeed();
+          refreshSession();
         }}
       />
 
