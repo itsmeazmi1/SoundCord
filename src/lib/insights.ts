@@ -72,6 +72,48 @@ function pushUniqueListener(list: ListenerAvatar[], member: MemberSummary) {
   }
 }
 
+export function getRecapPeriodBucketKey(recap: {
+  timeframe: string;
+  monthYear: string;
+  periodLabel: string;
+}): string {
+  if (recap.timeframe === "weekly") {
+    const parsed = parseMonthYear(recap.monthYear);
+    if (parsed) {
+      const weeks = getCalendarWeeksForMonth(parsed.year, parsed.monthIndex);
+      const matched = weeks.find((w) => recapMatchesCalendarWeek(recap, w));
+      if (matched) {
+        return `weekly:${matched.monthYear}:w${matched.weekNumber}`;
+      }
+    }
+    return `weekly:${recap.monthYear}:${recap.periodLabel.trim().toLowerCase()}`;
+  }
+  return `monthly:${recap.monthYear || recap.periodLabel.trim().toLowerCase()}`;
+}
+
+export function computeDeduplicatedMemberMinutes(
+  recaps: Array<{
+    timeframe: string;
+    monthYear: string;
+    periodLabel: string;
+    totalMinutes: number;
+  }>
+): number {
+  const bestByPeriod = new Map<string, number>();
+  for (const r of recaps) {
+    const key = getRecapPeriodBucketKey(r);
+    const prev = bestByPeriod.get(key) ?? 0;
+    if (r.totalMinutes > prev) {
+      bestByPeriod.set(key, r.totalMinutes);
+    }
+  }
+  let total = 0;
+  for (const mins of bestByPeriod.values()) {
+    total += mins;
+  }
+  return total;
+}
+
 export function computeServerInsights(
   allRecaps: RawRecapForInsights[],
   timeframe: "all" | "weekly" | "monthly" = "all",
@@ -140,6 +182,7 @@ export function computeServerInsights(
     }
   >();
 
+  const memberPeriodMinutes = new Map<string, Map<string, number>>();
   let totalMinutes = 0;
   let totalStreams = 0;
   let tunesimo = 0;
@@ -147,8 +190,16 @@ export function computeServerInsights(
   let spotifyListeningStats = 0;
 
   for (const r of filtered) {
-    totalMinutes += r.totalMinutes;
     totalStreams += r.totalStreams;
+    const periodKey = getRecapPeriodBucketKey(r);
+    const perMemberPeriods =
+      memberPeriodMinutes.get(r.memberId) ?? new Map<string, number>();
+    const prevBestMinutes = perMemberPeriods.get(periodKey) ?? 0;
+    if (r.totalMinutes > prevBestMinutes) {
+      perMemberPeriods.set(periodKey, r.totalMinutes);
+    }
+    memberPeriodMinutes.set(r.memberId, perMemberPeriods);
+
     if (r.platform === "tunesimo") tunesimo += 1;
     else if (r.platform === "spotify_listening_stats") spotifyListeningStats += 1;
     else statsfm += 1;
@@ -283,7 +334,6 @@ export function computeServerInsights(
       genres: new Map<string, number>(),
       platforms: new Map<string, number>(),
     };
-    mEntry.totalMinutes += r.totalMinutes;
     mEntry.totalStreams += r.totalStreams;
     mEntry.recapCount += 1;
     mEntry.artists.set(r.topArtist, (mEntry.artists.get(r.topArtist) ?? 0) + r.totalMinutes);
@@ -294,6 +344,18 @@ export function computeServerInsights(
     mEntry.genres.set(r.topGenre, (mEntry.genres.get(r.topGenre) ?? 0) + 1);
     mEntry.platforms.set(r.platform, (mEntry.platforms.get(r.platform) ?? 0) + 1);
     memberAgg.set(r.memberId, mEntry);
+  }
+
+  for (const [mId, mEntry] of memberAgg.entries()) {
+    const periods = memberPeriodMinutes.get(mId);
+    let memberMinutes = 0;
+    if (periods) {
+      for (const mins of periods.values()) {
+        memberMinutes += mins;
+      }
+    }
+    mEntry.totalMinutes = memberMinutes;
+    totalMinutes += memberMinutes;
   }
 
   const topArtistsChart: ServerArtistRank[] = Array.from(artistScores.entries())

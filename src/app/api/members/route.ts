@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { computeMemberBadges } from "@/lib/badges";
-import { safeParseJson } from "@/lib/insights";
+import { computeDeduplicatedMemberMinutes, safeParseJson } from "@/lib/insights";
 import { PUBLIC_MEMBER_SELECT, toMemberSummary } from "@/lib/mappers";
 import { prisma } from "@/lib/prisma";
 
@@ -18,7 +18,7 @@ export async function GET() {
   });
 
   const result = members.map((m) => {
-    const totalMinutes = m.recaps.reduce((s, r) => s + r.totalMinutes, 0);
+    const totalMinutes = computeDeduplicatedMemberMinutes(m.recaps);
     const totalStreams = m.recaps.reduce((s, r) => s + r.totalStreams, 0);
     const genres = new Set<string>();
     let tunesimoCount = 0;
@@ -29,7 +29,7 @@ export async function GET() {
       genres.add(r.topGenre);
       for (const g of safeParseJson<string[]>(r.genresJson, [])) genres.add(g);
       if (r.platform === "tunesimo") tunesimoCount += 1;
-      else statsfmCount += 1;
+      else if (r.platform === "stats.fm") statsfmCount += 1;
       reactionsReceived += r.reactions.length;
     }
 

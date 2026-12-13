@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionMember } from "@/lib/auth";
 import { computeMemberBadges } from "@/lib/badges";
-import { safeParseJson } from "@/lib/insights";
+import { computeDeduplicatedMemberMinutes, safeParseJson } from "@/lib/insights";
 import { PUBLIC_MEMBER_SELECT, toMemberSummary, toRecapDTO } from "@/lib/mappers";
 import { cleanNameHex, resolveNameFont } from "@/lib/nameStyle";
 import { prisma } from "@/lib/prisma";
@@ -91,7 +91,6 @@ export async function GET(
     return NextResponse.json({ error: "Member not found" }, { status: 404 });
   }
 
-  let totalMinutes = 0;
   let totalStreams = 0;
   let weeklyCount = 0;
   let monthlyCount = 0;
@@ -103,12 +102,11 @@ export async function GET(
   const artistMap = new Map<string, number>();
 
   for (const r of member.recaps) {
-    totalMinutes += r.totalMinutes;
     totalStreams += r.totalStreams;
     if (r.timeframe === "weekly") weeklyCount += 1;
     else monthlyCount += 1;
     if (r.platform === "tunesimo") tunesimoCount += 1;
-    else statsfmCount += 1;
+    else if (r.platform === "stats.fm") statsfmCount += 1;
     reactionsReceived += r.reactions.length;
 
     const genres = new Set([
@@ -123,6 +121,8 @@ export async function GET(
       artistMap.set(r.topArtist, (artistMap.get(r.topArtist) ?? 0) + 1);
     }
   }
+
+  const totalMinutes = computeDeduplicatedMemberMinutes(member.recaps);
 
   const badges = computeMemberBadges({
     joinedAt: member.joinedAt,
