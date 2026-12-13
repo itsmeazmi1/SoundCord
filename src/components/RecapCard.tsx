@@ -291,10 +291,15 @@ export function RecapCard({
                       {idx + 1}.
                     </span>
                     {t.title}
+                    {t.artist ? (
+                      <span className="text-[#CBD5E1]/60"> • {t.artist}</span>
+                    ) : null}
                   </span>
-                  <span className="shrink-0 truncate text-[#CBD5E1]/65">
-                    {t.artist}
-                  </span>
+                  {typeof t.streams === "number" && t.streams > 0 ? (
+                    <span className="font-telemetry shrink-0 text-[#38BDF8]">
+                      {t.streams.toLocaleString()} {t.streams === 1 ? "time" : "times"}
+                    </span>
+                  ) : null}
                 </div>
               ))}
               {recap.topTracks.length > 3 && (

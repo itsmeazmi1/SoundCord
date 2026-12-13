@@ -220,7 +220,7 @@ export function RecapDetailModal({
                   {recap.topArtists.slice(0, 5).map((artist, idx) => (
                     <div
                       key={`${artist.name}-${idx}`}
-                      className="flex items-center justify-between rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs"
+                      className="flex items-center rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs"
                     >
                       <span className="font-medium text-zinc-100">
                         <span className="mr-2 font-mono text-zinc-500">
@@ -228,11 +228,6 @@ export function RecapDetailModal({
                         </span>
                         {artist.name}
                       </span>
-                      {artist.minutes ? (
-                        <span className="font-mono text-zinc-400">
-                          {artist.minutes.toLocaleString()}m
-                        </span>
-                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -249,14 +244,23 @@ export function RecapDetailModal({
                   {(showAllTracks ? recap.topTracks : recap.topTracks.slice(0, 3)).map((t, idx) => (
                     <div
                       key={`${t.title}-${idx}`}
-                      className="flex items-center justify-between rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs"
                     >
-                      <span className="truncate font-medium text-zinc-100">
-                        {idx + 1}. {t.title}
-                      </span>
-                      <span className="ml-2 shrink-0 text-zinc-400">
-                        {t.artist}
-                      </span>
+                      <div className="min-w-0">
+                        <span className="block truncate font-medium text-zinc-100">
+                          {idx + 1}. {t.title}
+                        </span>
+                        {t.artist && (
+                          <span className="block truncate text-[11px] text-zinc-400">
+                            {t.artist}
+                          </span>
+                        )}
+                      </div>
+                      {typeof t.streams === "number" && t.streams > 0 ? (
+                        <span className="font-mono shrink-0 text-[#38BDF8]">
+                          {t.streams.toLocaleString()} {t.streams === 1 ? "time" : "times"}
+                        </span>
+                      ) : null}
                     </div>
                   ))}
                   {recap.topTracks.length > 3 && (
