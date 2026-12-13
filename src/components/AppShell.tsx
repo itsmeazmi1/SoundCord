@@ -12,6 +12,7 @@ import {
   Star,
   Trophy,
   User,
+  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Feed", icon: Flame, tourStep: undefined },
   { href: "/leaderboards", label: "Leaderboards", icon: Trophy, tourStep: 2 },
   { href: "/reviews", label: "Reviews", icon: Star, tourStep: 3 },
+  { href: "/members", label: "Members", icon: Users, tourStep: undefined },
 ];
 
 export function AppShell({

@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  BarChart3,
   Clock,
   Crown,
   Disc3,
@@ -147,6 +146,7 @@ export default function LeaderboardsPage() {
 
   const maxArtistScore = insights?.topArtistsChart[0]?.score || 1;
   const maxTrackScore = insights?.topTracksChart[0]?.score || 1;
+  const maxMemberMinutes = insights?.leaderboard[0]?.totalMinutes || 1;
   const totalPlatformCount =
     (insights?.platformSplit.tunesimo ?? 0) +
       (insights?.platformSplit.statsfm ?? 0) +
@@ -633,17 +633,28 @@ export default function LeaderboardsPage() {
               </div>
             )}
 
-            {/* 2. TOP TRACKS TAB */}
+            {/* 2. TOP TRACKS TAB (Fuchsia/Magenta Neon Chart + Top-3 Vinyl Spotlight) */}
             {activeTab === "tracks" && (
-              <section className="glass-card rounded-2xl p-4 sm:p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
+              <section className="relative overflow-hidden rounded-3xl border border-fuchsia-400/35 bg-gradient-to-br from-[#A855F7]/15 via-[#13122b]/95 to-[#0b0a1c] p-4 shadow-[0_0_34px_rgba(168,85,247,0.18)] backdrop-blur-md sm:p-6">
+                <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-[#EC4899]/18 blur-3xl" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-[#EC4899] via-[#A855F7] to-[#38BDF8]" />
+                <MusicWatermark variant="wave" className="absolute right-6 top-3 hidden h-16 w-36 text-fuchsia-300/15 sm:block" />
+
+                <div className="relative mb-5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <Music2 className="h-5 w-5 shrink-0 text-[#A78BFA]" />
-                    <h2 className="font-headline text-base uppercase text-[#F8FAFC] sm:text-lg">
-                      Server Top Tracks (Combined Plays)
-                    </h2>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/20 shadow-[0_0_16px_rgba(236,72,153,0.45)]">
+                      <EqualizerIcon />
+                    </span>
+                    <div>
+                      <h2 className="font-headline text-base uppercase text-[#F8FAFC] sm:text-lg">
+                        Server Top Tracks (Combined Plays)
+                      </h2>
+                      <p className="text-[11px] text-fuchsia-200/75">
+                        Most played songs across the community
+                      </p>
+                    </div>
                   </div>
-                  <span className="font-telemetry text-xs text-[#A5B4FC]">
+                  <span className="font-telemetry rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-3 py-1 text-xs font-bold text-fuchsia-200 shadow-[0_0_12px_rgba(236,72,153,0.22)]">
                     SUMMED ACROSS {insights.recapCount} RECAP
                     {insights.recapCount === 1 ? "" : "S"}
                   </span>
@@ -654,46 +665,70 @@ export default function LeaderboardsPage() {
                     No track play-count data recorded in this period yet. Spotify Listening Stats cards omit per-track play counts.
                   </p>
                 ) : (
-                  <div className="space-y-3.5">
-                    {insights.topTracksChart.map((track, idx) => {
-                      const pct = Math.max(
-                        10,
-                        Math.round((track.score / maxTrackScore) * 100)
-                      );
-                      return (
-                        <div
-                          key={`${track.title}-${track.artist}-${idx}`}
-                          className={`group rounded-2xl border p-3.5 transition sm:p-4 ${
-                            idx === 0
-                              ? "border-violet-400/45 bg-gradient-to-r from-[#8B5CF6]/15 to-[#3B82F6]/10"
-                              : "border-violet-500/[0.14] bg-[#090914]/55 hover:border-violet-400/35"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2.5 sm:gap-4">
-                            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-4">
+                  <div className="relative space-y-6">
+                    {/* Top 3 Hot Tracks Spotlight */}
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:items-end">
+                      {(() => {
+                        const top3 = insights.topTracksChart.slice(0, 3);
+                        const ordered =
+                          top3.length === 3
+                            ? [
+                                { track: top3[1], rank: 2 },
+                                { track: top3[0], rank: 1 },
+                                { track: top3[2], rank: 3 },
+                              ]
+                            : top3.map((track, idx) => ({ track, rank: idx + 1 }));
+                        return ordered.map(({ track, rank }) => {
+                          const isFirst = rank === 1;
+                          const isSecond = rank === 2;
+                          return (
+                            <div
+                              key={`spot-${track.title}-${rank}`}
+                              className={`relative flex flex-col items-center overflow-hidden rounded-2xl border p-4 text-center backdrop-blur-md transition duration-300 hover:-translate-y-1 sm:p-5 ${
+                                isFirst
+                                  ? "order-first border-fuchsia-400/60 bg-gradient-to-b from-[#EC4899]/24 via-[#1c1136]/95 to-[#100d24] shadow-[0_0_32px_rgba(236,72,153,0.28)] md:order-2 md:py-6"
+                                  : isSecond
+                                    ? "border-violet-400/35 bg-gradient-to-b from-[#8B5CF6]/18 via-[#141330]/95 to-[#0b0d20] shadow-[0_0_20px_rgba(139,92,246,0.18)] md:order-1"
+                                    : "border-sky-400/35 bg-gradient-to-b from-[#38BDF8]/16 via-[#0e1b36]/95 to-[#090d20] shadow-[0_0_20px_rgba(56,189,248,0.16)] md:order-3"
+                              }`}
+                            >
+                              <div
+                                className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
+                                style={{
+                                  background: isFirst
+                                    ? "linear-gradient(90deg, #EC4899, #F472B6, #A855F7)"
+                                    : isSecond
+                                      ? "linear-gradient(90deg, #A78BFA, #8B5CF6)"
+                                      : "linear-gradient(90deg, #38BDF8, #3B82F6)",
+                                }}
+                              />
                               <span
-                                className={`font-telemetry flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
-                                  idx === 0
-                                    ? "btn-primary-gradient"
-                                    : idx === 1
-                                      ? "bg-[#A5B4FC] text-[#090914]"
-                                      : idx === 2
-                                        ? "bg-[#38BDF8]/80 text-[#090914]"
-                                        : "bg-[#171936] text-[#A5B4FC]"
+                                className={`font-headline mb-3 inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[11px] uppercase ${
+                                  isFirst
+                                    ? "bg-gradient-to-r from-[#EC4899] to-[#A855F7] text-white shadow-[0_0_14px_rgba(236,72,153,0.6)]"
+                                    : isSecond
+                                      ? "bg-violet-400/25 text-violet-200 ring-1 ring-violet-400/50"
+                                      : "bg-sky-400/20 text-[#7DD3FC] ring-1 ring-sky-400/50"
                                 }`}
                               >
-                                #{idx + 1}
+                                <Music2 className="h-3 w-3" />#{rank}
                               </span>
 
-                              <div className="relative shrink-0">
-                                {idx === 0 && (
+                              <div className="relative mb-3 flex items-center justify-center">
+                                {isFirst && (
                                   <SpinningVinylRing
-                                    sizeClass="h-12 w-12"
-                                    className="absolute -right-3 top-0 opacity-85"
+                                    sizeClass="h-24 w-24"
+                                    className="absolute -right-4 opacity-90"
                                   />
                                 )}
                                 {track.artworkUrl ? (
-                                  <div className="cd-sleeve relative z-10 h-12 w-12">
+                                  <div
+                                    className={`cd-sleeve relative z-10 overflow-hidden ${
+                                      isFirst
+                                        ? "h-20 w-20 ring-2 ring-fuchsia-400/70 shadow-[0_0_24px_rgba(236,72,153,0.48)]"
+                                        : "h-16 w-16 ring-1 ring-white/20"
+                                    }`}
+                                  >
                                     <img
                                       src={track.artworkUrl}
                                       alt={track.title}
@@ -701,56 +736,161 @@ export default function LeaderboardsPage() {
                                     />
                                   </div>
                                 ) : (
-                                  <div className="cd-sleeve relative z-10 flex h-12 w-12 items-center justify-center bg-gradient-to-br from-[#8B5CF6]/25 via-[#3B82F6]/25 to-[#090914]">
-                                    <Disc3 className="h-5 w-5 text-[#A5B4FC]" />
+                                  <div className="cd-sleeve relative z-10 flex h-16 w-16 items-center justify-center bg-gradient-to-br from-fuchsia-500/25 to-[#090914]">
+                                    <Disc3 className="h-6 w-6 text-fuchsia-300" />
                                   </div>
                                 )}
                               </div>
 
-                              <div className="min-w-0">
-                                <p className="line-clamp-2 break-words text-sm font-extrabold leading-snug text-[#F8FAFC]">
-                                  {track.title}
-                                </p>
-                                <p className="truncate text-xs text-[#CBD5E1]">
-                                  {track.artist}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
-                              <div className="hidden sm:block">
+                              <p className="line-clamp-2 break-words text-sm font-black leading-snug text-[#F8FAFC]">
+                                {track.title}
+                              </p>
+                              <p className="mt-0.5 w-full truncate text-xs text-[#CBD5E1]">
+                                {track.artist}
+                              </p>
+                              <span
+                                className={`font-telemetry mt-2.5 rounded-full border px-3 py-0.5 text-xs font-black ${
+                                  isFirst
+                                    ? "border-fuchsia-400/50 bg-fuchsia-500/20 text-pink-200 shadow-[0_0_12px_rgba(236,72,153,0.35)]"
+                                    : isSecond
+                                      ? "border-violet-400/40 bg-violet-500/15 text-violet-200"
+                                      : "border-sky-400/40 bg-sky-500/15 text-[#7DD3FC]"
+                                }`}
+                              >
+                                {track.score.toLocaleString()} PLAYS
+                              </span>
+                              <div className="mt-2.5">
                                 <AvatarCluster listeners={track.listeners} />
                               </div>
-                              <div className="text-right">
-                                <span className="font-telemetry block text-xs font-black text-[#38BDF8] sm:text-sm">
-                                  {track.score.toLocaleString()} PLAYS
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+
+                    {/* Full Ranked Tracks List */}
+                    <div className="space-y-3">
+                      {insights.topTracksChart.map((track, idx) => {
+                        const pct = Math.max(
+                          10,
+                          Math.round((track.score / maxTrackScore) * 100)
+                        );
+                        const barStyle =
+                          idx === 0
+                            ? {
+                                bg: "linear-gradient(90deg, #EC4899 0%, #A855F7 65%, #38BDF8 100%)",
+                                glow: "0 0 12px rgba(236, 72, 153, 0.55)",
+                              }
+                            : idx === 1
+                              ? {
+                                  bg: "linear-gradient(90deg, #8B5CF6 0%, #38BDF8 100%)",
+                                  glow: "0 0 10px rgba(139, 92, 246, 0.45)",
+                                }
+                              : idx === 2
+                                ? {
+                                    bg: "linear-gradient(90deg, #38BDF8 0%, #1DB954 100%)",
+                                    glow: "0 0 10px rgba(56, 189, 248, 0.45)",
+                                  }
+                                : {
+                                    bg: "linear-gradient(90deg, #6366F1 0%, #3B82F6 100%)",
+                                    glow: "none",
+                                  };
+                        return (
+                          <div
+                            key={`${track.title}-${track.artist}-${idx}`}
+                            className={`group rounded-2xl border p-3.5 transition sm:p-4 ${
+                              idx === 0
+                                ? "border-fuchsia-400/50 bg-gradient-to-r from-[#EC4899]/18 via-[#191130] to-[#3B82F6]/10 shadow-[0_0_20px_rgba(236,72,153,0.16)]"
+                                : "border-violet-500/[0.16] bg-[#090b1a]/75 hover:border-fuchsia-400/35"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+                              <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-4">
+                                <span
+                                  className={`font-telemetry flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
+                                    idx === 0
+                                      ? "bg-gradient-to-br from-[#EC4899] to-[#A855F7] text-white shadow-[0_0_12px_rgba(236,72,153,0.5)]"
+                                      : idx === 1
+                                        ? "bg-violet-400/25 text-violet-200 ring-1 ring-violet-400/45"
+                                        : idx === 2
+                                          ? "bg-sky-400/20 text-[#7DD3FC] ring-1 ring-sky-400/45"
+                                          : "bg-[#171936] text-[#A5B4FC]"
+                                  }`}
+                                >
+                                  #{idx + 1}
                                 </span>
-                                <span className="font-telemetry block text-[10px] text-[#A5B4FC]/80 sm:text-[11px]">
-                                  {track.mentions} recap{track.mentions === 1 ? "" : "s"}
-                                </span>
+
+                                <div className="relative shrink-0">
+                                  {idx === 0 && (
+                                    <SpinningVinylRing
+                                      sizeClass="h-12 w-12"
+                                      className="absolute -right-3 top-0 opacity-85"
+                                    />
+                                  )}
+                                  {track.artworkUrl ? (
+                                    <div className="cd-sleeve relative z-10 h-12 w-12">
+                                      <img
+                                        src={track.artworkUrl}
+                                        alt={track.title}
+                                        className="h-full w-full object-cover"
+                                      />
+                                    </div>
+                                  ) : (
+                                    <div className="cd-sleeve relative z-10 flex h-12 w-12 items-center justify-center bg-gradient-to-br from-fuchsia-500/25 via-[#3B82F6]/25 to-[#090914]">
+                                      <Disc3 className="h-5 w-5 text-fuchsia-300" />
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="min-w-0">
+                                  <p className="line-clamp-2 break-words text-sm font-extrabold leading-snug text-[#F8FAFC]">
+                                    {track.title}
+                                  </p>
+                                  <p className="truncate text-xs text-[#CBD5E1]">
+                                    {track.artist}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+                                <div className="hidden sm:block">
+                                  <AvatarCluster listeners={track.listeners} />
+                                </div>
+                                <div className="text-right">
+                                  <span
+                                    className={`font-telemetry block text-xs font-black sm:text-sm ${
+                                      idx === 0 ? "text-pink-300" : "text-[#38BDF8]"
+                                    }`}
+                                  >
+                                    {track.score.toLocaleString()} PLAYS
+                                  </span>
+                                  <span className="font-telemetry block text-[10px] text-[#A5B4FC]/80 sm:text-[11px]">
+                                    {track.mentions} recap{track.mentions === 1 ? "" : "s"}
+                                  </span>
+                                </div>
                               </div>
                             </div>
-                          </div>
 
-                          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#090914]/80">
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${pct}%`,
-                                background:
-                                  "linear-gradient(90deg, #8B5CF6 0%, #3B82F6 60%, #38BDF8 100%)",
-                              }}
-                            />
+                            <div className="mt-3 h-2 overflow-hidden rounded-full border border-white/[0.05] bg-[#070815]">
+                              <div
+                                className="h-full rounded-full"
+                                style={{
+                                  width: `${pct}%`,
+                                  background: barStyle.bg,
+                                  boxShadow: barStyle.glow,
+                                }}
+                              />
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </section>
             )}
 
-            {/* 3. TOP MINUTES TAB */}
+            {/* 3. TOP MINUTES TAB (Championship Gold/Amber + Violet/Cyan Podium & Progress Bars) */}
             {activeTab === "minutes" && (
               <section className="space-y-6">
                 {podiumEntries.length > 0 && (
@@ -762,27 +902,37 @@ export default function LeaderboardsPage() {
                         <Link
                           key={entry.member.id}
                           href={`/profile/${entry.member.discordId || entry.member.id}`}
-                          className={`glass-card group relative flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border p-4 text-center transition hover:-translate-y-1 sm:p-6 ${
+                          className={`group relative flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border p-4 text-center backdrop-blur-md transition duration-300 hover:-translate-y-1 sm:p-6 ${
                             isFirst
-                              ? "order-first col-span-2 border-violet-400/60 bg-gradient-to-b from-[#8B5CF6]/20 via-[#111226] to-[#3B82F6]/15 shadow-glowVioletBlue md:order-2 md:col-span-1 md:py-8"
+                              ? "order-first col-span-2 border-amber-400/65 bg-gradient-to-b from-amber-500/22 via-[#191536]/95 to-[#0f1028] shadow-[0_0_36px_rgba(251,191,36,0.25)] md:order-2 md:col-span-1 md:py-8"
                               : isSecond
-                                ? "border-[#A5B4FC]/30 bg-[#111226]/90 md:order-1"
-                                : "border-[#38BDF8]/30 bg-[#111226]/90 md:order-3"
+                                ? "border-violet-400/40 bg-gradient-to-b from-[#8B5CF6]/20 via-[#13142e]/95 to-[#0b0c1f] shadow-[0_0_24px_rgba(139,92,246,0.18)] md:order-1"
+                                : "border-[#38BDF8]/40 bg-gradient-to-b from-[#38BDF8]/18 via-[#0e1c36]/95 to-[#080f22] shadow-[0_0_24px_rgba(56,189,248,0.18)] md:order-3"
                           }`}
                         >
+                          <div
+                            className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px]"
+                            style={{
+                              background: isFirst
+                                ? "linear-gradient(90deg, #F59E0B, #FDE68A, #EC4899)"
+                                : isSecond
+                                  ? "linear-gradient(90deg, #A78BFA, #8B5CF6)"
+                                  : "linear-gradient(90deg, #38BDF8, #3B82F6)",
+                            }}
+                          />
                           {isFirst && (
                             <MusicWatermark
                               variant="note"
-                              className="absolute right-2 top-2 h-20 w-20"
+                              className="absolute right-2 top-2 h-20 w-20 text-amber-300/20"
                             />
                           )}
                           <span
-                            className={`font-headline mb-3 inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs uppercase sm:mb-4 sm:px-3.5 ${
+                            className={`font-headline mb-3 inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-xs uppercase sm:mb-4 ${
                               isFirst
-                                ? "btn-primary-gradient"
+                                ? "bg-gradient-to-r from-amber-400 to-yellow-300 text-[#090914] shadow-[0_0_16px_rgba(251,191,36,0.6)]"
                                 : isSecond
-                                  ? "bg-[#A5B4FC] text-[#090914]"
-                                  : "bg-[#38BDF8] text-[#090914]"
+                                  ? "bg-violet-400/30 text-violet-100 ring-1 ring-violet-400/60"
+                                  : "bg-sky-400/25 text-[#7DD3FC] ring-1 ring-sky-400/60"
                             }`}
                           >
                             <Crown className="h-3 w-3" />#{entry.rank}
@@ -800,8 +950,10 @@ export default function LeaderboardsPage() {
                               alt={entry.member.displayName}
                               className={`relative z-10 rounded-full object-cover ring-4 ${
                                 isFirst
-                                  ? "h-16 w-16 ring-[#8B5CF6] sm:h-20 sm:w-20"
-                                  : "h-12 w-12 ring-violet-500/30 sm:h-16 sm:w-16"
+                                  ? "h-16 w-16 ring-amber-400 shadow-[0_0_22px_rgba(251,191,36,0.5)] sm:h-20 sm:w-20"
+                                  : isSecond
+                                    ? "h-12 w-12 ring-violet-400/60 shadow-[0_0_14px_rgba(139,92,246,0.4)] sm:h-16 sm:w-16"
+                                    : "h-12 w-12 ring-[#38BDF8]/60 shadow-[0_0_14px_rgba(56,189,248,0.4)] sm:h-16 sm:w-16"
                               }`}
                             />
                           </div>
@@ -820,16 +972,24 @@ export default function LeaderboardsPage() {
                             @{entry.member.username}
                           </p>
 
-                          <p className="font-telemetry mt-2 text-base font-black text-[#38BDF8] sm:mt-3 sm:text-xl">
+                          <p
+                            className={`font-telemetry mt-2 text-base font-black sm:mt-3 sm:text-xl ${
+                              isFirst
+                                ? "text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.45)]"
+                                : isSecond
+                                  ? "text-violet-200"
+                                  : "text-[#7DD3FC]"
+                            }`}
+                          >
                             {entry.totalMinutes.toLocaleString()} MIN
                           </p>
 
                           <div className="mt-2.5 flex flex-wrap justify-center gap-1 sm:mt-3 sm:gap-1.5">
-                            <span className="font-telemetry rounded-full border border-violet-500/20 bg-[#090914]/70 px-2 py-0.5 text-[10px] text-[#CBD5E1] sm:px-2.5 sm:text-[11px]">
+                            <span className="font-telemetry rounded-full border border-white/15 bg-[#090914]/75 px-2 py-0.5 text-[10px] text-[#CBD5E1] sm:px-2.5 sm:text-[11px]">
                               {entry.uniqueArtistsCount} artists
                             </span>
                             {entry.totalStreams > 0 && (
-                              <span className="font-telemetry rounded-full border border-violet-500/20 bg-[#090914]/70 px-2 py-0.5 text-[10px] text-[#CBD5E1] sm:px-2.5 sm:text-[11px]">
+                              <span className="font-telemetry rounded-full border border-white/15 bg-[#090914]/75 px-2 py-0.5 text-[10px] text-[#CBD5E1] sm:px-2.5 sm:text-[11px]">
                                 {entry.totalStreams.toLocaleString()} tracks
                               </span>
                             )}
@@ -840,15 +1000,18 @@ export default function LeaderboardsPage() {
                   </div>
                 )}
 
-                <div className="glass-card rounded-2xl p-4 sm:p-6">
+                <div className="relative overflow-hidden rounded-3xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-[#12132b]/95 to-[#0b0d20] p-4 shadow-[0_0_30px_rgba(251,191,36,0.12)] backdrop-blur-md sm:p-6">
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-amber-400 via-[#8B5CF6] to-[#38BDF8]" />
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
                     <div className="flex items-center gap-2.5">
-                      <Medal className="h-5 w-5 shrink-0 text-[#A78BFA]" />
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-400/20 shadow-[0_0_14px_rgba(251,191,36,0.4)]">
+                        <Medal className="h-4 w-4 text-amber-300" />
+                      </span>
                       <h2 className="font-headline text-base uppercase text-[#F8FAFC] sm:text-lg">
                         Full Minutes Standings
                       </h2>
                     </div>
-                    <span className="font-telemetry text-[11px] text-[#A5B4FC] sm:text-xs">
+                    <span className="font-telemetry rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[11px] font-bold text-amber-200 sm:text-xs">
                       RANKED BY MINUTES
                     </span>
                   </div>
@@ -858,96 +1021,154 @@ export default function LeaderboardsPage() {
                       No listening minutes logged in this period yet.
                     </p>
                   ) : (
-                    <div className="space-y-2.5 sm:space-y-3">
-                      {insights.leaderboard.map((entry) => (
-                        <Link
-                          key={entry.member.id}
-                          href={`/profile/${entry.member.discordId || entry.member.id}`}
-                          className={`flex items-center justify-between gap-2.5 rounded-2xl border p-3.5 transition hover:border-violet-400/40 hover:bg-[#171936]/75 sm:gap-4 sm:p-4 ${
-                            entry.rank === 1
-                              ? "border-violet-400/45 bg-gradient-to-r from-[#8B5CF6]/15 to-[#3B82F6]/10"
-                              : "border-violet-500/[0.14] bg-[#090914]/55"
-                          }`}
-                        >
-                          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3.5">
-                            <span
-                              className={`font-headline flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs sm:h-9 sm:w-9 sm:text-sm ${
-                                entry.rank === 1
-                                  ? "btn-primary-gradient"
-                                  : entry.rank === 2
-                                    ? "bg-[#A5B4FC] text-[#090914]"
-                                    : entry.rank === 3
-                                      ? "bg-[#38BDF8] text-[#090914]"
-                                      : "bg-[#171936] text-[#A5B4FC]"
-                              }`}
-                            >
-                              #{entry.rank}
-                            </span>
-                            <img
-                              src={entry.member.avatarUrl}
-                              alt={entry.member.displayName}
-                              className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-violet-400/35 sm:h-10 sm:w-10"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5">
-                                <StyledDisplayName
-                                  displayName={entry.member.displayName}
-                                  nameFont={entry.member.nameFont}
-                                  nameGradientStart={entry.member.nameGradientStart}
-                                  nameGradientEnd={entry.member.nameGradientEnd}
-                                  className="truncate text-sm"
+                    <div className="space-y-3">
+                      {insights.leaderboard.map((entry) => {
+                        const pct = Math.max(
+                          8,
+                          Math.round((entry.totalMinutes / maxMemberMinutes) * 100)
+                        );
+                        const barStyle =
+                          entry.rank === 1
+                            ? {
+                                bg: "linear-gradient(90deg, #F59E0B 0%, #FDE68A 55%, #EC4899 100%)",
+                                glow: "0 0 12px rgba(251, 191, 36, 0.55)",
+                              }
+                            : entry.rank === 2
+                              ? {
+                                  bg: "linear-gradient(90deg, #8B5CF6 0%, #A78BFA 100%)",
+                                  glow: "0 0 10px rgba(139, 92, 246, 0.45)",
+                                }
+                              : entry.rank === 3
+                                ? {
+                                    bg: "linear-gradient(90deg, #38BDF8 0%, #3B82F6 100%)",
+                                    glow: "0 0 10px rgba(56, 189, 248, 0.45)",
+                                  }
+                                : {
+                                    bg: "linear-gradient(90deg, #6366F1 0%, #38BDF8 100%)",
+                                    glow: "none",
+                                  };
+                        return (
+                          <Link
+                            key={entry.member.id}
+                            href={`/profile/${entry.member.discordId || entry.member.id}`}
+                            className={`block rounded-2xl border p-3.5 transition hover:border-amber-400/45 hover:bg-[#171936]/80 sm:p-4 ${
+                              entry.rank === 1
+                                ? "border-amber-400/50 bg-gradient-to-r from-amber-500/15 via-[#181533] to-violet-500/10 shadow-[0_0_20px_rgba(251,191,36,0.14)]"
+                                : "border-violet-500/[0.16] bg-[#090b1a]/75"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+                              <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3.5">
+                                <span
+                                  className={`font-headline flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs sm:h-9 sm:w-9 sm:text-sm ${
+                                    entry.rank === 1
+                                      ? "bg-gradient-to-br from-amber-400 to-yellow-300 text-[#090914] shadow-[0_0_14px_rgba(251,191,36,0.5)]"
+                                      : entry.rank === 2
+                                        ? "bg-violet-400/25 text-violet-200 ring-1 ring-violet-400/50"
+                                        : entry.rank === 3
+                                          ? "bg-sky-400/20 text-[#7DD3FC] ring-1 ring-sky-400/50"
+                                          : "bg-[#171936] text-[#A5B4FC]"
+                                  }`}
+                                >
+                                  #{entry.rank}
+                                </span>
+                                <img
+                                  src={entry.member.avatarUrl}
+                                  alt={entry.member.displayName}
+                                  className={`h-9 w-9 shrink-0 rounded-full object-cover sm:h-10 sm:w-10 ${
+                                    entry.rank === 1
+                                      ? "ring-2 ring-amber-400/80"
+                                      : "ring-1 ring-violet-400/35"
+                                  }`}
                                 />
-                                <span className="hidden truncate text-xs text-[#A5B4FC] sm:inline">
-                                  @{entry.member.username}
-                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <StyledDisplayName
+                                      displayName={entry.member.displayName}
+                                      nameFont={entry.member.nameFont}
+                                      nameGradientStart={entry.member.nameGradientStart}
+                                      nameGradientEnd={entry.member.nameGradientEnd}
+                                      className="truncate text-sm"
+                                    />
+                                    <span className="hidden truncate text-xs text-[#A5B4FC] sm:inline">
+                                      @{entry.member.username}
+                                    </span>
+                                  </div>
+                                  <p className="truncate text-[11px] text-[#CBD5E1]/80 sm:text-xs">
+                                    Top:{" "}
+                                    <span className="text-[#F8FAFC]">{entry.topArtist}</span>{" "}
+                                    • {entry.topGenre}
+                                  </p>
+                                </div>
                               </div>
-                              <p className="truncate text-[11px] text-[#CBD5E1]/80 sm:text-xs">
-                                Top:{" "}
-                                <span className="text-[#F8FAFC]">{entry.topArtist}</span>{" "}
-                                • {entry.topGenre}
-                              </p>
-                            </div>
-                          </div>
 
-                          <div className="flex shrink-0 items-center gap-3 text-right">
-                            <div className="hidden gap-1.5 sm:flex">
-                              <span className="font-telemetry rounded-lg border border-violet-500/20 bg-[#090914] px-2.5 py-1 text-[11px] text-[#CBD5E1]">
-                                {entry.uniqueArtistsCount} artists
-                              </span>
-                              {entry.totalStreams > 0 && (
-                                <span className="font-telemetry rounded-lg border border-violet-500/20 bg-[#090914] px-2.5 py-1 text-[11px] text-[#CBD5E1]">
-                                  {entry.totalStreams.toLocaleString()} tracks
-                                </span>
-                              )}
+                              <div className="flex shrink-0 items-center gap-3 text-right">
+                                <div className="hidden gap-1.5 sm:flex">
+                                  <span className="font-telemetry rounded-lg border border-violet-500/20 bg-[#090914] px-2.5 py-1 text-[11px] text-[#CBD5E1]">
+                                    {entry.uniqueArtistsCount} artists
+                                  </span>
+                                  {entry.totalStreams > 0 && (
+                                    <span className="font-telemetry rounded-lg border border-violet-500/20 bg-[#090914] px-2.5 py-1 text-[11px] text-[#CBD5E1]">
+                                      {entry.totalStreams.toLocaleString()} tracks
+                                    </span>
+                                  )}
+                                </div>
+                                <div>
+                                  <span
+                                    className={`font-telemetry block text-xs font-black sm:text-sm ${
+                                      entry.rank === 1 ? "text-amber-300" : "text-[#38BDF8]"
+                                    }`}
+                                  >
+                                    {entry.totalMinutes.toLocaleString()} MIN
+                                  </span>
+                                  <span className="font-telemetry block text-[10px] text-[#A5B4FC] sm:text-[11px]">
+                                    {entry.recapCount} RECAP{entry.recapCount === 1 ? "" : "S"}
+                                  </span>
+                                </div>
+                              </div>
                             </div>
-                            <div>
-                              <span className="font-telemetry block text-xs font-black text-[#38BDF8] sm:text-sm">
-                                {entry.totalMinutes.toLocaleString()} MIN
-                              </span>
-                              <span className="font-telemetry block text-[10px] text-[#A5B4FC] sm:text-[11px]">
-                                {entry.recapCount} RECAP{entry.recapCount === 1 ? "" : "S"}
-                              </span>
+
+                            <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[#070815]">
+                              <div
+                                className="h-full rounded-full"
+                                style={{
+                                  width: `${pct}%`,
+                                  background: barStyle.bg,
+                                  boxShadow: barStyle.glow,
+                                }}
+                              />
                             </div>
-                          </div>
-                        </Link>
-                      ))}
+                          </Link>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
               </section>
             )}
 
-            {/* 4. TOP ARTIST TAB */}
+            {/* 4. TOP ARTIST TAB (Electric Cyan/Emerald Spotlight + Full Cover Portrait Chart) */}
             {activeTab === "artist" && (
-              <section className="glass-card rounded-2xl p-4 sm:p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
+              <section className="relative overflow-hidden rounded-3xl border border-sky-400/35 bg-gradient-to-br from-[#38BDF8]/15 via-[#101935]/95 to-[#090e22] p-4 shadow-[0_0_34px_rgba(56,189,248,0.18)] backdrop-blur-md sm:p-6">
+                <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-[#38BDF8]/18 blur-3xl" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-[#38BDF8] via-[#1DB954] to-[#8B5CF6]" />
+                <MusicWatermark variant="wave" className="absolute right-6 top-3 hidden h-16 w-36 text-sky-300/15 sm:block" />
+
+                <div className="relative mb-5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <BarChart3 className="h-5 w-5 shrink-0 text-[#38BDF8]" />
-                    <h2 className="font-headline text-base uppercase text-[#F8FAFC] sm:text-lg">
-                      Server Top Artists Chart
-                    </h2>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/40 bg-sky-500/20 shadow-[0_0_16px_rgba(56,189,248,0.45)]">
+                      <Crown className="h-4 w-4 text-[#7DD3FC]" />
+                    </span>
+                    <div>
+                      <h2 className="font-headline text-base uppercase text-[#F8FAFC] sm:text-lg">
+                        Server Top Artists Chart
+                      </h2>
+                      <p className="text-[11px] text-sky-200/75">
+                        Weighted points across every member&apos;s Top 3 artists
+                      </p>
+                    </div>
                   </div>
-                  <span className="font-telemetry text-[11px] text-[#A5B4FC] sm:text-xs">
+                  <span className="font-telemetry rounded-full border border-sky-400/35 bg-sky-500/15 px-3 py-1 text-[11px] font-bold text-[#7DD3FC] shadow-[0_0_12px_rgba(56,189,248,0.22)] sm:text-xs">
                     #1 = 3 PTS • #2 = 2 PTS • #3 = 1 PT
                   </span>
                 </div>
@@ -957,102 +1178,232 @@ export default function LeaderboardsPage() {
                     No artists ranked in this period yet.
                   </p>
                 ) : (
-                  <div className="space-y-3">
-                    {insights.topArtistsChart.map((artist, idx) => {
-                      const widthPct = Math.max(
-                        12,
-                        Math.round((artist.score / maxArtistScore) * 100)
-                      );
-                      return (
-                        <div
-                          key={artist.name}
-                          className={`rounded-2xl border p-3.5 transition sm:p-4 ${
-                            idx === 0
-                              ? "border-violet-400/45 bg-gradient-to-r from-[#8B5CF6]/15 to-[#3B82F6]/10"
-                              : "border-violet-500/[0.14] bg-[#090914]/55"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2.5 sm:gap-3">
-                            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                  <div className="relative space-y-6">
+                    {/* Top 3 Artists Spotlight Stage */}
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:items-end">
+                      {(() => {
+                        const top3 = insights.topArtistsChart.slice(0, 3);
+                        const ordered =
+                          top3.length === 3
+                            ? [
+                                { artist: top3[1], rank: 2 },
+                                { artist: top3[0], rank: 1 },
+                                { artist: top3[2], rank: 3 },
+                              ]
+                            : top3.map((artist, idx) => ({ artist, rank: idx + 1 }));
+                        return ordered.map(({ artist, rank }) => {
+                          const isFirst = rank === 1;
+                          const isSecond = rank === 2;
+                          return (
+                            <div
+                              key={`artist-spot-${artist.name}-${rank}`}
+                              className={`relative flex flex-col items-center overflow-hidden rounded-2xl border p-4 text-center backdrop-blur-md transition duration-300 hover:-translate-y-1 sm:p-5 ${
+                                isFirst
+                                  ? "order-first border-[#38BDF8]/65 bg-gradient-to-b from-[#38BDF8]/24 via-[#0f2242]/95 to-[#090e24] shadow-[0_0_32px_rgba(56,189,248,0.28)] md:order-2 md:py-6"
+                                  : isSecond
+                                    ? "border-violet-400/35 bg-gradient-to-b from-[#8B5CF6]/18 via-[#141330]/95 to-[#0b0d20] shadow-[0_0_20px_rgba(139,92,246,0.18)] md:order-1"
+                                    : "border-[#1DB954]/40 bg-gradient-to-b from-[#1DB954]/18 via-[#0d221c]/95 to-[#081214] shadow-[0_0_20px_rgba(29,185,84,0.18)] md:order-3"
+                              }`}
+                            >
+                              <div
+                                className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
+                                style={{
+                                  background: isFirst
+                                    ? "linear-gradient(90deg, #38BDF8, #3B82F6, #1DB954)"
+                                    : isSecond
+                                      ? "linear-gradient(90deg, #A78BFA, #8B5CF6)"
+                                      : "linear-gradient(90deg, #1DB954, #38BDF8)",
+                                }}
+                              />
                               <span
-                                className={`font-telemetry flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
-                                  idx === 0
-                                    ? "btn-primary-gradient"
-                                    : idx === 1
-                                      ? "bg-[#A5B4FC] text-[#090914]"
-                                      : idx === 2
-                                        ? "bg-[#38BDF8] text-[#090914]"
-                                        : "bg-[#171936] text-[#A5B4FC]"
+                                className={`font-headline mb-3 inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[11px] uppercase ${
+                                  isFirst
+                                    ? "bg-gradient-to-r from-[#38BDF8] to-[#3B82F6] text-[#090914] shadow-[0_0_14px_rgba(56,189,248,0.6)]"
+                                    : isSecond
+                                      ? "bg-violet-400/25 text-violet-200 ring-1 ring-violet-400/50"
+                                      : "bg-[#1DB954]/25 text-[#4ADE80] ring-1 ring-[#1ED760]/50"
                                 }`}
                               >
-                                #{idx + 1}
+                                <Crown className="h-3 w-3" />#{rank}
                               </span>
-                              <div className="relative shrink-0">
-                                {idx === 0 && (
+
+                              <div className="relative mb-3 flex items-center justify-center">
+                                {isFirst && (
                                   <SpinningVinylRing
-                                    sizeClass="h-11 w-11"
-                                    className="absolute -right-2.5 top-0 opacity-85"
+                                    sizeClass="h-24 w-24"
+                                    className="absolute opacity-90"
                                   />
                                 )}
                                 {artist.imageUrl ? (
                                   <img
                                     src={artist.imageUrl}
                                     alt={artist.name}
-                                    className={`relative z-10 h-11 w-11 rounded-full object-cover ${
-                                      idx === 0
-                                        ? "ring-2 ring-[#38BDF8]/80 shadow-[0_0_16px_rgba(56,189,248,0.45)]"
-                                        : "ring-1 ring-violet-400/35"
+                                    className={`relative z-10 rounded-full object-cover ${
+                                      isFirst
+                                        ? "h-20 w-20 ring-4 ring-[#38BDF8]/80 shadow-[0_0_24px_rgba(56,189,248,0.55)]"
+                                        : isSecond
+                                          ? "h-16 w-16 ring-2 ring-violet-400/60"
+                                          : "h-16 w-16 ring-2 ring-[#1ED760]/60"
                                     }`}
                                   />
                                 ) : (
-                                  <div className="relative z-10 flex h-11 w-11 items-center justify-center rounded-full border border-violet-400/30 bg-[#171936]">
-                                    <Disc3 className="h-5 w-5 text-[#A5B4FC]" />
+                                  <div className="relative z-10 flex h-16 w-16 items-center justify-center rounded-full border border-sky-400/40 bg-sky-500/15">
+                                    <Disc3 className="h-6 w-6 text-[#7DD3FC]" />
                                   </div>
                                 )}
                               </div>
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-extrabold text-[#F8FAFC]">
-                                  {artist.name}
-                                </p>
-                                <p className="truncate text-[11px] text-[#CBD5E1] sm:text-xs">
-                                  In Top 3 for{" "}
-                                  <span className="font-semibold text-[#F8FAFC]">
-                                    {artist.mentions} member
-                                    {artist.mentions === 1 ? "" : "s"}
-                                  </span>
-                                  {artist.trackPlays > 0 && (
-                                    <span className="font-telemetry text-[#A5B4FC]">
-                                      {" "}
-                                      • {artist.trackPlays} plays
-                                    </span>
-                                  )}
-                                </p>
-                              </div>
-                            </div>
 
-                            <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
-                              <div className="hidden sm:block">
-                                <AvatarCluster listeners={artist.listeners} />
-                              </div>
-                              <span className="font-telemetry rounded-lg border border-violet-400/35 bg-violet-500/15 px-2.5 py-1 text-xs font-black text-[#38BDF8] sm:px-3">
+                              <p className="w-full truncate text-base font-black text-[#F8FAFC]">
+                                {artist.name}
+                              </p>
+                              <p className="mt-0.5 text-xs text-[#CBD5E1]">
+                                Top 3 for {artist.mentions} member
+                                {artist.mentions === 1 ? "" : "s"}
+                              </p>
+                              <span
+                                className={`font-telemetry mt-2.5 rounded-full border px-3 py-0.5 text-xs font-black ${
+                                  isFirst
+                                    ? "border-sky-400/50 bg-sky-500/20 text-[#7DD3FC] shadow-[0_0_12px_rgba(56,189,248,0.35)]"
+                                    : isSecond
+                                      ? "border-violet-400/40 bg-violet-500/15 text-violet-200"
+                                      : "border-[#1DB954]/40 bg-[#1DB954]/15 text-[#4ADE80]"
+                                }`}
+                              >
                                 {artist.score} PTS
                               </span>
+                              <div className="mt-2.5">
+                                <AvatarCluster listeners={artist.listeners} />
+                              </div>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+
+                    {/* Full Top Artists Chart Rows */}
+                    <div className="space-y-3">
+                      {insights.topArtistsChart.map((artist, idx) => {
+                        const widthPct = Math.max(
+                          12,
+                          Math.round((artist.score / maxArtistScore) * 100)
+                        );
+                        const barStyle =
+                          idx === 0
+                            ? {
+                                bg: "linear-gradient(90deg, #38BDF8 0%, #3B82F6 55%, #1DB954 100%)",
+                                glow: "0 0 12px rgba(56, 189, 248, 0.55)",
+                              }
+                            : idx === 1
+                              ? {
+                                  bg: "linear-gradient(90deg, #8B5CF6 0%, #EC4899 100%)",
+                                  glow: "0 0 10px rgba(139, 92, 246, 0.45)",
+                                }
+                              : idx === 2
+                                ? {
+                                    bg: "linear-gradient(90deg, #1DB954 0%, #38BDF8 100%)",
+                                    glow: "0 0 10px rgba(29, 185, 84, 0.45)",
+                                  }
+                                : {
+                                    bg: "linear-gradient(90deg, #6366F1 0%, #38BDF8 100%)",
+                                    glow: "none",
+                                  };
+                        return (
+                          <div
+                            key={artist.name}
+                            className={`rounded-2xl border p-3.5 transition sm:p-4 ${
+                              idx === 0
+                                ? "border-[#38BDF8]/50 bg-gradient-to-r from-[#38BDF8]/18 via-[#0f1d38] to-[#1DB954]/10 shadow-[0_0_20px_rgba(56,189,248,0.16)]"
+                                : "border-sky-500/[0.14] bg-[#090b1a]/75 hover:border-sky-400/35"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+                              <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                                <span
+                                  className={`font-telemetry flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
+                                    idx === 0
+                                      ? "bg-gradient-to-br from-[#38BDF8] to-[#3B82F6] text-[#090914] shadow-[0_0_12px_rgba(56,189,248,0.5)]"
+                                      : idx === 1
+                                        ? "bg-violet-400/25 text-violet-200 ring-1 ring-violet-400/45"
+                                        : idx === 2
+                                          ? "bg-[#1DB954]/25 text-[#4ADE80] ring-1 ring-[#1ED760]/45"
+                                          : "bg-[#171936] text-[#A5B4FC]"
+                                  }`}
+                                >
+                                  #{idx + 1}
+                                </span>
+                                <div className="relative shrink-0">
+                                  {idx === 0 && (
+                                    <SpinningVinylRing
+                                      sizeClass="h-11 w-11"
+                                      className="absolute -right-2.5 top-0 opacity-85"
+                                    />
+                                  )}
+                                  {artist.imageUrl ? (
+                                    <img
+                                      src={artist.imageUrl}
+                                      alt={artist.name}
+                                      className={`relative z-10 h-11 w-11 rounded-full object-cover ${
+                                        idx === 0
+                                          ? "ring-2 ring-[#38BDF8]/80 shadow-[0_0_16px_rgba(56,189,248,0.45)]"
+                                          : "ring-1 ring-violet-400/35"
+                                      }`}
+                                    />
+                                  ) : (
+                                    <div className="relative z-10 flex h-11 w-11 items-center justify-center rounded-full border border-violet-400/30 bg-[#171936]">
+                                      <Disc3 className="h-5 w-5 text-[#A5B4FC]" />
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-sm font-extrabold text-[#F8FAFC]">
+                                    {artist.name}
+                                  </p>
+                                  <p className="truncate text-[11px] text-[#CBD5E1] sm:text-xs">
+                                    In Top 3 for{" "}
+                                    <span className="font-semibold text-[#F8FAFC]">
+                                      {artist.mentions} member
+                                      {artist.mentions === 1 ? "" : "s"}
+                                    </span>
+                                    {artist.trackPlays > 0 && (
+                                      <span className="font-telemetry text-[#A5B4FC]">
+                                        {" "}
+                                        • {artist.trackPlays} plays
+                                      </span>
+                                    )}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+                                <div className="hidden sm:block">
+                                  <AvatarCluster listeners={artist.listeners} />
+                                </div>
+                                <span
+                                  className={`font-telemetry rounded-lg border px-2.5 py-1 text-xs font-black sm:px-3 ${
+                                    idx === 0
+                                      ? "border-sky-400/45 bg-sky-500/20 text-[#7DD3FC]"
+                                      : "border-violet-400/35 bg-violet-500/15 text-[#38BDF8]"
+                                  }`}
+                                >
+                                  {artist.score} PTS
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="mt-3 h-2 overflow-hidden rounded-full border border-white/[0.05] bg-[#070815]">
+                              <div
+                                className="h-full rounded-full"
+                                style={{
+                                  width: `${widthPct}%`,
+                                  background: barStyle.bg,
+                                  boxShadow: barStyle.glow,
+                                }}
+                              />
                             </div>
                           </div>
-
-                          <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#090914]/80">
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${widthPct}%`,
-                                background:
-                                  "linear-gradient(90deg, #8B5CF6 0%, #3B82F6 60%, #38BDF8 100%)",
-                              }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </section>
