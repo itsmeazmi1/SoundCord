@@ -14,6 +14,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthContext";
 import { ReviewComposerModal } from "@/components/ReviewComposerModal";
+import { StyledDisplayName } from "@/components/StyledDisplayName";
 import type { MemberSummary, ReviewDTO } from "@/lib/types";
 
 interface MemberReviewsPayload {
@@ -187,9 +188,15 @@ export default function MemberReviewsPage({
                       href={`/profile/${
                         data.member.discordId || data.member.id
                       }`}
-                      className="font-headline block truncate text-lg text-[#F8FAFC] transition hover:text-[#38BDF8] sm:text-2xl"
+                      className="block truncate transition hover:opacity-85"
                     >
-                      {data.member.displayName}
+                      <StyledDisplayName
+                        displayName={data.member.displayName}
+                        nameFont={data.member.nameFont}
+                        nameGradientStart={data.member.nameGradientStart}
+                        nameGradientEnd={data.member.nameGradientEnd}
+                        className="block truncate text-lg sm:text-2xl"
+                      />
                     </Link>
                     <p className="mt-0.5 truncate text-xs text-[#CBD5E1]/80">
                       @{data.member.username} • {data.stats.totalReviews}{" "}

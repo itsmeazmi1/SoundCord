@@ -1,3 +1,5 @@
+import type { NameFontId } from "./nameStyle";
+
 export type Platform = "tunesimo" | "stats.fm";
 export type Timeframe = "weekly" | "monthly";
 
@@ -55,6 +57,9 @@ export interface MemberSummary {
   roleLabel: string;
   favoritePlatform: string;
   bio: string;
+  nameFont: NameFontId;
+  nameGradientStart: string | null;
+  nameGradientEnd: string | null;
   favSong: FavSong | null;
   favoriteSongYoutubeId: string | null;
   favoriteSongDurationSec: number;

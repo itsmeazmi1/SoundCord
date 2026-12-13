@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Calendar, Clock, Disc3, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BadgePill } from "@/components/BadgePill";
+import { StyledDisplayName } from "@/components/StyledDisplayName";
 import { resolveBannerStyle } from "@/lib/profilePresets";
 import type { MemberSummary, TasteBadge } from "@/lib/types";
 
@@ -112,9 +113,14 @@ export default function MembersDirectoryPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <h2 className="text-lg font-extrabold text-white group-hover:underline">
-                        {m.displayName}
-                      </h2>
+                      <StyledDisplayName
+                        as="h2"
+                        displayName={m.displayName}
+                        nameFont={m.nameFont}
+                        nameGradientStart={m.nameGradientStart}
+                        nameGradientEnd={m.nameGradientEnd}
+                        className="truncate text-lg group-hover:underline"
+                      />
                       <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
                         {m.roleLabel}
                       </span>

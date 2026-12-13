@@ -1,3 +1,4 @@
+import { cleanNameHex, resolveNameFont } from "./nameStyle";
 import type {
   CommentDTO,
   FavAlbum,
@@ -47,6 +48,9 @@ export const PUBLIC_MEMBER_SELECT = {
   roleLabel: true,
   favoritePlatform: true,
   bio: true,
+  nameFont: true,
+  nameGradientStart: true,
+  nameGradientEnd: true,
   joinedAt: true,
 } as const;
 
@@ -71,6 +75,9 @@ export interface MemberRowForSummary {
   roleLabel: string;
   favoritePlatform: string;
   bio: string;
+  nameFont: string;
+  nameGradientStart: string | null;
+  nameGradientEnd: string | null;
   joinedAt: Date;
 }
 
@@ -122,6 +129,9 @@ export function toMemberSummary(m: MemberRowForSummary): MemberSummary {
     roleLabel: m.roleLabel,
     favoritePlatform: m.favoritePlatform,
     bio: m.bio,
+    nameFont: resolveNameFont(m.nameFont),
+    nameGradientStart: cleanNameHex(m.nameGradientStart),
+    nameGradientEnd: cleanNameHex(m.nameGradientEnd),
     favSong,
     favoriteSongYoutubeId: youtubeId,
     favoriteSongDurationSec: durationSec,

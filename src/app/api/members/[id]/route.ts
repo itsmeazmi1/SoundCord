@@ -3,6 +3,7 @@ import { getSessionMember } from "@/lib/auth";
 import { computeMemberBadges } from "@/lib/badges";
 import { safeParseJson } from "@/lib/insights";
 import { PUBLIC_MEMBER_SELECT, toMemberSummary, toRecapDTO } from "@/lib/mappers";
+import { cleanNameHex, resolveNameFont } from "@/lib/nameStyle";
 import { prisma } from "@/lib/prisma";
 import type { FavAlbum, FavArtist, FavSong, SocialLinks } from "@/lib/types";
 
@@ -195,6 +196,9 @@ export async function PATCH(
       accentColor?: string;
       bio?: string;
       vibeTag?: string | null;
+      nameFont?: string;
+      nameGradientStart?: string | null;
+      nameGradientEnd?: string | null;
       favSong?: FavSong | null;
       favArtist?: FavArtist | null;
       favAlbum?: FavAlbum | null;
@@ -214,6 +218,12 @@ export async function PATCH(
       typeof body.vibeTag === "string" && body.vibeTag.trim()
         ? body.vibeTag.trim().slice(0, 32)
         : null;
+
+    const nameFont = resolveNameFont(body.nameFont);
+    const rawGradStart = cleanNameHex(body.nameGradientStart);
+    const rawGradEnd = cleanNameHex(body.nameGradientEnd);
+    const nameGradientStart = rawGradStart && rawGradEnd ? rawGradStart : null;
+    const nameGradientEnd = rawGradStart && rawGradEnd ? rawGradEnd : null;
 
     const favSongYoutubeId = body.favSong
       ? cleanYoutubeId(body.favSong.youtubeId)
@@ -281,6 +291,9 @@ export async function PATCH(
         accentColor,
         bio,
         vibeTag,
+        nameFont,
+        nameGradientStart,
+        nameGradientEnd,
         favSongJson: favSong ? JSON.stringify(favSong) : null,
         favoriteSongYoutubeId: favSong ? favSongYoutubeId : null,
         favoriteSongDurationSec,

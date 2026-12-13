@@ -15,6 +15,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthContext";
 import { ReviewComposerModal } from "@/components/ReviewComposerModal";
+import { StyledDisplayName } from "@/components/StyledDisplayName";
 import type {
   AggregatedReviewItem,
   ReviewerAccountSummary,
@@ -277,9 +278,14 @@ export default function ReviewsPage() {
                                   href={`/reviews/member/${encodeURIComponent(
                                     rev.member.discordId || rev.member.id
                                   )}`}
-                                  className="text-xs font-bold text-[#F8FAFC] transition hover:text-[#38BDF8]"
+                                  className="inline-block text-xs transition hover:opacity-85"
                                 >
-                                  {rev.member.displayName}
+                                  <StyledDisplayName
+                                    displayName={rev.member.displayName}
+                                    nameFont={rev.member.nameFont}
+                                    nameGradientStart={rev.member.nameGradientStart}
+                                    nameGradientEnd={rev.member.nameGradientEnd}
+                                  />
                                 </Link>
                                 {rev.comment ? (
                                   <p className="mt-0.5 text-xs leading-relaxed text-[#CBD5E1]/85">
@@ -364,9 +370,14 @@ export default function ReviewsPage() {
                         }}
                       />
                       <div className="min-w-0">
-                        <h2 className="font-headline truncate text-lg text-[#F8FAFC] transition group-hover:text-[#38BDF8]">
-                          {acc.member.displayName}
-                        </h2>
+                        <StyledDisplayName
+                          as="h2"
+                          displayName={acc.member.displayName}
+                          nameFont={acc.member.nameFont}
+                          nameGradientStart={acc.member.nameGradientStart}
+                          nameGradientEnd={acc.member.nameGradientEnd}
+                          className="block truncate text-lg"
+                        />
                         <p className="truncate text-xs font-medium text-[#A5B4FC]/80">
                           @{acc.member.username}
                         </p>

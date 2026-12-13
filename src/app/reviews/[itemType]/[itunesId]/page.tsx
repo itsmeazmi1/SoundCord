@@ -26,6 +26,7 @@ import {
   SpinningVinylRing,
 } from "@/components/MicroEffects";
 import { ReviewComposerModal } from "@/components/ReviewComposerModal";
+import { StyledDisplayName } from "@/components/StyledDisplayName";
 import type {
   AlbumTrackLeaderboardEntry,
   ReviewDTO,
@@ -404,9 +405,13 @@ export default function ReviewDetailPage({
                           />
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-extrabold text-[#F8FAFC] hover:underline">
-                                {rev.member.displayName}
-                              </span>
+                              <StyledDisplayName
+                                displayName={rev.member.displayName}
+                                nameFont={rev.member.nameFont}
+                                nameGradientStart={rev.member.nameGradientStart}
+                                nameGradientEnd={rev.member.nameGradientEnd}
+                                className="text-sm hover:underline"
+                              />
                               <span className="rounded bg-violet-500/15 px-2 py-0.5 text-[10px] font-bold text-[#A5B4FC]">
                                 @{rev.member.username}
                               </span>

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
 import { MusicWatermark, SpinningVinylRing } from "./MicroEffects";
+import { StyledDisplayName } from "./StyledDisplayName";
 import { formatCompactPeriodLabel } from "@/lib/weeks";
 import type { RecapDTO } from "@/lib/types";
 
@@ -100,9 +101,13 @@ export function RecapCard({
           />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="truncate text-sm font-bold text-[#F8FAFC] hover:underline">
-                {recap.member.displayName}
-              </span>
+              <StyledDisplayName
+                displayName={recap.member.displayName}
+                nameFont={recap.member.nameFont}
+                nameGradientStart={recap.member.nameGradientStart}
+                nameGradientEnd={recap.member.nameGradientEnd}
+                className="truncate text-sm group-hover:underline"
+              />
               <span className="rounded-md bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#A5B4FC]">
                 {recap.member.roleLabel}
               </span>

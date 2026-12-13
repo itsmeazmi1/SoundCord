@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowLeftRight,
   Check,
   Disc3,
   ImagePlus,
@@ -9,12 +10,21 @@ import {
   Loader2,
   Music2,
   Palette,
+  RotateCcw,
   Search,
   Sparkles,
+  Type,
   UserCheck,
   X,
 } from "lucide-react";
 import { FavoriteSongClipScrubber } from "@/components/FavoriteSongClipScrubber";
+import { StyledDisplayName } from "@/components/StyledDisplayName";
+import {
+  NAME_FONT_OPTIONS,
+  NAME_GRADIENT_PRESETS,
+  resolveNameFont,
+  type NameFontId,
+} from "@/lib/nameStyle";
 import {
   ACCENT_SWATCHES,
   BANNER_PRESETS,
@@ -66,6 +76,15 @@ export function EditProfileModal({
   );
   const [bio, setBio] = useState<string>(member.bio || "");
   const [vibeTag, setVibeTag] = useState<string>(member.vibeTag || "");
+  const [nameFont, setNameFont] = useState<NameFontId>(
+    resolveNameFont(member.nameFont)
+  );
+  const [nameGradientStart, setNameGradientStart] = useState<string | null>(
+    member.nameGradientStart ?? null
+  );
+  const [nameGradientEnd, setNameGradientEnd] = useState<string | null>(
+    member.nameGradientEnd ?? null
+  );
   const [favSong, setFavSong] = useState<FavSong | null>(member.favSong);
   const [favArtist, setFavArtist] = useState<FavArtist | null>(member.favArtist);
   const [favAlbum, setFavAlbum] = useState<FavAlbum | null>(member.favAlbum);
@@ -154,6 +173,9 @@ export function EditProfileModal({
     setAccentColor(member.accentColor || "#1DB954");
     setBio(member.bio || "");
     setVibeTag(member.vibeTag || "");
+    setNameFont(resolveNameFont(member.nameFont));
+    setNameGradientStart(member.nameGradientStart ?? null);
+    setNameGradientEnd(member.nameGradientEnd ?? null);
     setFavSong(member.favSong);
     setFavArtist(member.favArtist);
     setFavAlbum(member.favAlbum);
@@ -297,6 +319,9 @@ export function EditProfileModal({
           accentColor,
           bio,
           vibeTag: vibeTag.trim() || null,
+          nameFont,
+          nameGradientStart,
+          nameGradientEnd,
           favSong,
           favArtist,
           favAlbum,
@@ -402,9 +427,13 @@ export function EditProfileModal({
                   className="h-10 w-10 rounded-full object-cover"
                   style={{ boxShadow: `0 0 0 3px ${accentColor}` }}
                 />
-                <span className="text-xs font-bold text-white drop-shadow">
-                  {member.displayName}
-                </span>
+                <StyledDisplayName
+                  displayName={member.displayName}
+                  nameFont={nameFont}
+                  nameGradientStart={nameGradientStart}
+                  nameGradientEnd={nameGradientEnd}
+                  className="text-sm drop-shadow"
+                />
               </div>
             </div>
 
@@ -466,6 +495,194 @@ export function EditProfileModal({
                   className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0"
                 />
               </label>
+            </div>
+          </div>
+
+          {/* Name Style: Font & 2-Color Gradient Picker */}
+          <div className="space-y-4 rounded-2xl border border-violet-500/25 bg-[#090914]/80 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-200">
+                <Type className="h-3.5 w-3.5 text-[#A78BFA]" />
+                Name Style (Font &amp; Gradient)
+              </label>
+              <span className="text-[11px] text-zinc-400">
+                Discord-inspired display name styling
+              </span>
+            </div>
+
+            {/* Live Name Preview Box */}
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#111226] px-4 py-4 text-center shadow-inner">
+              <span className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                Live Name Preview
+              </span>
+              <div className="max-w-full overflow-hidden">
+                <StyledDisplayName
+                  displayName={member.displayName}
+                  nameFont={nameFont}
+                  nameGradientStart={nameGradientStart}
+                  nameGradientEnd={nameGradientEnd}
+                  className="block max-w-full truncate text-2xl sm:text-3xl"
+                />
+              </div>
+              <span className="mt-1 text-xs text-zinc-400">
+                @{member.username}
+              </span>
+            </div>
+
+            {/* 5 Font Selector Cards */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-semibold text-zinc-400">
+                Choose Font
+              </span>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {NAME_FONT_OPTIONS.map((opt) => {
+                  const selected = nameFont === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setNameFont(opt.id)}
+                      className={`flex min-w-0 flex-col items-start rounded-xl border p-3 text-left transition ${
+                        selected
+                          ? "border-[#8B5CF6] bg-violet-500/15 shadow-[0_0_16px_rgba(139,92,246,0.3)]"
+                          : "border-white/10 bg-[#14162d]/80 hover:border-white/25 hover:bg-white/[0.06]"
+                      }`}
+                    >
+                      <div className="mb-1.5 flex w-full items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-[#A5B4FC]">
+                          {opt.label}
+                        </span>
+                        {selected && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-[#38BDF8]" />
+                        )}
+                      </div>
+                      <StyledDisplayName
+                        displayName={member.displayName}
+                        nameFont={opt.id}
+                        nameGradientStart={nameGradientStart}
+                        nameGradientEnd={nameGradientEnd}
+                        className="block w-full truncate text-base"
+                      />
+                      <span className="mt-1 text-[10px] text-zinc-400">
+                        {opt.tagline}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2-Color Gradient Picker */}
+            <div className="space-y-3 border-t border-white/[0.08] pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-zinc-400">
+                  2-Color Name Gradient
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const curStart = nameGradientStart ?? "#8B5CF6";
+                      const curEnd = nameGradientEnd ?? "#3B82F6";
+                      setNameGradientStart(curEnd);
+                      setNameGradientEnd(curStart);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-violet-400/40 hover:text-white"
+                  >
+                    <ArrowLeftRight className="h-3 w-3" />
+                    Swap Colors
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNameGradientStart(null);
+                      setNameGradientEnd(null);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-zinc-300 hover:border-white/30 hover:text-white"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Reset to White
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-[#14162d] px-3 py-2">
+                  <input
+                    type="color"
+                    value={nameGradientStart ?? "#8B5CF6"}
+                    onChange={(e) => {
+                      const next = e.target.value.toUpperCase();
+                      setNameGradientStart(next);
+                      if (!nameGradientEnd) setNameGradientEnd("#3B82F6");
+                    }}
+                    className="h-7 w-8 cursor-pointer rounded border-0 bg-transparent p-0"
+                    aria-label="Gradient Start Color"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase text-zinc-400">
+                      Start Color
+                    </p>
+                    <p className="font-telemetry text-xs font-bold text-white">
+                      {nameGradientStart ?? "Off-White"}
+                    </p>
+                  </div>
+                </label>
+
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-[#14162d] px-3 py-2">
+                  <input
+                    type="color"
+                    value={nameGradientEnd ?? "#3B82F6"}
+                    onChange={(e) => {
+                      const next = e.target.value.toUpperCase();
+                      setNameGradientEnd(next);
+                      if (!nameGradientStart) setNameGradientStart("#8B5CF6");
+                    }}
+                    className="h-7 w-8 cursor-pointer rounded border-0 bg-transparent p-0"
+                    aria-label="Gradient End Color"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase text-zinc-400">
+                      End Color
+                    </p>
+                    <p className="font-telemetry text-xs font-bold text-white">
+                      {nameGradientEnd ?? "Off-White"}
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              {/* Quick-tap Gradient Presets */}
+              <div className="flex flex-wrap gap-2">
+                {NAME_GRADIENT_PRESETS.map((preset) => {
+                  const active =
+                    nameGradientStart?.toUpperCase() === preset.start &&
+                    nameGradientEnd?.toUpperCase() === preset.end;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setNameGradientStart(preset.start);
+                        setNameGradientEnd(preset.end);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                        active
+                          ? "border-white bg-white/15 text-white"
+                          : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/30 hover:text-white"
+                      }`}
+                    >
+                      <span
+                        className="h-3 w-3 rounded-full"
+                        style={{
+                          backgroundImage: `linear-gradient(135deg, ${preset.start}, ${preset.end})`,
+                        }}
+                      />
+                      <span>{preset.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 

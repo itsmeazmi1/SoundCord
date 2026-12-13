@@ -28,6 +28,9 @@ model Member {
   roleLabel        String     @default("Member")
   favoritePlatform String     @default("stats.fm")
   bio              String     @default("")
+  nameFont          String    @default("modern")
+  nameGradientStart String?
+  nameGradientEnd   String?
   joinedAt         DateTime   @default(now())
   recaps           Recap[]
   reactions        Reaction[]

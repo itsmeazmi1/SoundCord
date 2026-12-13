@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
+import { StyledDisplayName } from "./StyledDisplayName";
 import type { RecapDTO } from "@/lib/types";
 
 export function RecapDetailModal({
@@ -146,9 +147,13 @@ export function RecapDetailModal({
                   className="h-10 w-10 rounded-full object-cover ring-1 ring-white/15"
                 />
                 <div>
-                  <span className="block text-sm font-bold text-white group-hover:underline">
-                    {recap.member.displayName}
-                  </span>
+                  <StyledDisplayName
+                    displayName={recap.member.displayName}
+                    nameFont={recap.member.nameFont}
+                    nameGradientStart={recap.member.nameGradientStart}
+                    nameGradientEnd={recap.member.nameGradientEnd}
+                    className="block text-sm group-hover:underline"
+                  />
                   <span className="block text-xs text-zinc-400">
                     @{recap.member.username} • {recap.member.roleLabel}
                   </span>

@@ -29,6 +29,7 @@ import {
 import { MusicTwinWidget } from "@/components/MusicTwinWidget";
 import { RecapCard } from "@/components/RecapCard";
 import { RecapDetailModal } from "@/components/RecapDetailModal";
+import { StyledDisplayName } from "@/components/StyledDisplayName";
 import { EditRecapModal } from "@/components/UploadModal";
 import { resolveBannerStyle } from "@/lib/profilePresets";
 import type {
@@ -598,9 +599,14 @@ export function MemberProfileView({
                     />
                     <div className="min-w-0 pb-0.5 sm:pb-1">
                       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <h1 className="font-headline truncate text-xl text-white sm:text-3xl">
-                          {profile.displayName}
-                        </h1>
+                        <StyledDisplayName
+                          as="h1"
+                          displayName={profile.displayName}
+                          nameFont={profile.nameFont}
+                          nameGradientStart={profile.nameGradientStart}
+                          nameGradientEnd={profile.nameGradientEnd}
+                          className="truncate text-xl sm:text-3xl"
+                        />
                         <span className="rounded-lg bg-blurple/20 px-2.5 py-0.5 text-xs font-bold text-blurple-bright">
                           {profile.roleLabel}
                         </span>

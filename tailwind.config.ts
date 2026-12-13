@@ -44,6 +44,11 @@ const config: Config = {
         display: ["var(--font-display)", "system-ui", "sans-serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
+        nameModern: ["var(--font-modern)", "system-ui", "sans-serif"],
+        nameSakura: ["var(--font-sakura)", "cursive", "sans-serif"],
+        nameMedieval: ["var(--font-medieval)", "serif"],
+        name8bit: ["var(--font-8bit)", "monospace"],
+        nameEditorial: ["var(--font-editorial)", "system-ui", "sans-serif"],
       },
       boxShadow: {
         glowGreen: "0 0 28px -6px rgba(139, 92, 246, 0.52)",

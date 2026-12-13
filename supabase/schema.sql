@@ -17,6 +17,9 @@ create table if not exists public.members (
   favorite_song_duration_sec integer not null default 240,
   favorite_song_clip_start integer not null default 0,
   favorite_song_clip_length integer not null default 30,
+  name_font text not null default 'modern',
+  name_gradient_start text,
+  name_gradient_end text,
   joined_at timestamptz not null default now()
 );
 

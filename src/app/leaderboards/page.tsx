@@ -25,6 +25,7 @@ import {
   SpinningVinylRing,
 } from "@/components/MicroEffects";
 import { MusicTwinWidget } from "@/components/MusicTwinWidget";
+import { StyledDisplayName } from "@/components/StyledDisplayName";
 import { WeekDropdownSelector } from "@/components/WeekDropdownSelector";
 import {
   getCalendarWeeksForMonth,
@@ -325,9 +326,14 @@ export default function LeaderboardsPage() {
                             className="h-11 w-11 rounded-full object-cover ring-2 ring-[#8B5CF6]/70"
                           />
                           <div className="min-w-0">
-                            <p className="truncate text-lg font-black text-[#F8FAFC]">
-                              {topListener.member.displayName}
-                            </p>
+                            <StyledDisplayName
+                              as="p"
+                              displayName={topListener.member.displayName}
+                              nameFont={topListener.member.nameFont}
+                              nameGradientStart={topListener.member.nameGradientStart}
+                              nameGradientEnd={topListener.member.nameGradientEnd}
+                              className="block truncate text-lg"
+                            />
                             <p className="font-telemetry text-xs text-[#38BDF8]">
                               {topListener.totalMinutes.toLocaleString()} MIN
                             </p>
@@ -674,9 +680,14 @@ export default function LeaderboardsPage() {
                             />
                           </div>
 
-                          <p className="mt-3 w-full truncate text-sm font-extrabold text-[#F8FAFC] sm:mt-4 sm:text-base">
-                            {entry.member.displayName}
-                          </p>
+                          <StyledDisplayName
+                            as="p"
+                            displayName={entry.member.displayName}
+                            nameFont={entry.member.nameFont}
+                            nameGradientStart={entry.member.nameGradientStart}
+                            nameGradientEnd={entry.member.nameGradientEnd}
+                            className="mt-3 block w-full truncate text-sm sm:mt-4 sm:text-base"
+                          />
                           <p className="w-full truncate text-[11px] text-[#A5B4FC] sm:text-xs">
                             @{entry.member.username}
                           </p>
@@ -749,9 +760,13 @@ export default function LeaderboardsPage() {
                             />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
-                                <span className="truncate text-sm font-bold text-[#F8FAFC]">
-                                  {entry.member.displayName}
-                                </span>
+                                <StyledDisplayName
+                                  displayName={entry.member.displayName}
+                                  nameFont={entry.member.nameFont}
+                                  nameGradientStart={entry.member.nameGradientStart}
+                                  nameGradientEnd={entry.member.nameGradientEnd}
+                                  className="truncate text-sm"
+                                />
                                 <span className="hidden truncate text-xs text-[#A5B4FC] sm:inline">
                                   @{entry.member.username}
                                 </span>

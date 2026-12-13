@@ -1,5 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Fredoka, JetBrains_Mono, Nunito } from "next/font/google";
+import {
+  Cherry_Bomb_One,
+  Fredoka,
+  JetBrains_Mono,
+  Nunito,
+  Plus_Jakarta_Sans,
+  Press_Start_2P,
+  Syne,
+  UnifrakturMaguntia,
+} from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthContext";
 
@@ -21,6 +30,34 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
 });
 
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-modern",
+});
+
+const cherryBombOne = Cherry_Bomb_One({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-sakura",
+});
+
+const unifrakturMaguntia = UnifrakturMaguntia({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-medieval",
+});
+
+const pressStart2P = Press_Start_2P({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-8bit",
+});
+
+const syne = Syne({
+  subsets: ["latin"],
+  variable: "--font-editorial",
+});
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -40,7 +77,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${fredoka.variable} ${nunito.variable} ${jetbrainsMono.variable} dark overflow-x-hidden`}
+      className={`${fredoka.variable} ${nunito.variable} ${jetbrainsMono.variable} ${plusJakartaSans.variable} ${cherryBombOne.variable} ${unifrakturMaguntia.variable} ${pressStart2P.variable} ${syne.variable} dark overflow-x-hidden`}
     >
       <body className="min-h-screen overflow-x-hidden bg-[#090914] font-sans text-[#F8FAFC] antialiased">
         <AuthProvider>{children}</AuthProvider>
