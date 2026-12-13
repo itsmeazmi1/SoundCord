@@ -87,7 +87,7 @@ export function toMemberSummary(m: MemberRowForSummary): MemberSummary {
       : typeof m.favoriteSongClipLength === "number"
         ? m.favoriteSongClipLength
         : 30;
-  const clipLength = Math.round(Math.min(30, Math.max(5, clipLengthRaw)) * 10) / 10;
+  const clipLength = Math.round(Math.min(30, Math.max(5, clipLengthRaw)) * 2) / 2;
   const clipStartRaw =
     typeof parsedFavSong?.clipStart === "number"
       ? parsedFavSong.clipStart
@@ -96,8 +96,8 @@ export function toMemberSummary(m: MemberRowForSummary): MemberSummary {
         : 0;
   const clipStart =
     Math.round(
-      Math.max(0, Math.min(clipStartRaw, Math.max(0, durationSec - clipLength))) * 10
-    ) / 10;
+      Math.max(0, Math.min(clipStartRaw, Math.max(0, durationSec - clipLength))) * 2
+    ) / 2;
 
   const favSong: FavSong | null = parsedFavSong
     ? {

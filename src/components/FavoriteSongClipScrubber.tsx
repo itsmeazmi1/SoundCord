@@ -18,7 +18,7 @@ import {
   formatClipWindow,
   formatTimestamp,
   loadYoutubeIframeApi,
-  roundTenth,
+  roundHalf,
   type YTPlayerInstance,
 } from "@/lib/youtube";
 
@@ -48,19 +48,22 @@ export function FavoriteSongClipScrubber({
   autoPlayToken?: number;
   onChange: (next: FavSong) => void;
 }) {
-  const durationSec = Math.max(30, roundTenth(favSong.durationSec ?? 240));
-  const clipLength = roundTenth(
+  const durationSec = Math.max(30, roundHalf(favSong.durationSec ?? 240));
+  const clipLength = roundHalf(
     Math.min(30, Math.max(5, favSong.clipLength ?? 30))
   );
-  const maxStart = roundTenth(Math.max(0, durationSec - clipLength));
-  const clipStart = roundTenth(
+  const maxStart = roundHalf(Math.max(0, durationSec - clipLength));
+  const clipStart = roundHalf(
     Math.max(0, Math.min(favSong.clipStart ?? 0, maxStart))
   );
 
-  const zoomSpan = Math.min(durationSec, Math.max(38, roundTenth(clipLength + 12)));
+  const zoomSpan = Math.min(
+    durationSec,
+    Math.max(75, roundHalf(clipLength * 2.5 + 20), Math.round(durationSec * 0.45))
+  );
   const computeCenteredZoomStart = useCallback(
     (startSec: number, lenSec: number) =>
-      roundTenth(
+      roundHalf(
         Math.max(
           0,
           Math.min(durationSec - zoomSpan, startSec + lenSec / 2 - zoomSpan / 2)
@@ -395,7 +398,7 @@ export function FavoriteSongClipScrubber({
 
   const commitClipStart = useCallback(
     (nextStart: number) => {
-      const clamped = roundTenth(Math.max(0, Math.min(nextStart, maxStart)));
+      const clamped = roundHalf(Math.max(0, Math.min(nextStart, maxStart)));
       onChange({
         ...favSong,
         durationSec,
@@ -441,10 +444,10 @@ export function FavoriteSongClipScrubber({
       const anchorEnd = Math.min(durationSec, Math.max(5, drag.anchorEndSec));
       const minStart = Math.max(0, anchorEnd - 30);
       const maxValidStart = Math.max(0, anchorEnd - 5);
-      const nextStart = roundTenth(
+      const nextStart = roundHalf(
         Math.max(minStart, Math.min(maxValidStart, pointerSec))
       );
-      const nextLen = roundTenth(
+      const nextLen = roundHalf(
         Math.min(30, Math.max(5, anchorEnd - nextStart))
       );
       onChange({
@@ -459,7 +462,7 @@ export function FavoriteSongClipScrubber({
     if (drag.mode === "resize-right") {
       const anchorStart = Math.max(0, Math.min(drag.anchorStartSec, durationSec - 5));
       const maxLen = Math.min(30, durationSec - anchorStart);
-      const nextLen = roundTenth(
+      const nextLen = roundHalf(
         Math.max(5, Math.min(maxLen, pointerSec - anchorStart))
       );
       onChange({
@@ -470,7 +473,7 @@ export function FavoriteSongClipScrubber({
       });
       const auditionStart =
         nextLen > 4
-          ? roundTenth(Math.max(anchorStart, anchorStart + nextLen - 4))
+          ? roundHalf(Math.max(anchorStart, anchorStart + nextLen - 4))
           : anchorStart;
       return {
         clipStart: anchorStart,
@@ -482,7 +485,7 @@ export function FavoriteSongClipScrubber({
     const windowWidthPct = clipLength / drag.rangeSpan;
     const rawStartSec =
       drag.rangeStart + (pointerPct - drag.offsetPct) * drag.rangeSpan;
-    const clampedSec = roundTenth(
+    const clampedSec = roundHalf(
       Math.max(0, Math.min(maxStart, rawStartSec))
     );
     if (windowWidthPct > 0) {
@@ -542,7 +545,7 @@ export function FavoriteSongClipScrubber({
             surface: "zoom",
             mode: "resize-left",
             pointerId: e.pointerId,
-            anchorEndSec: roundTenth(clipStart + clipLength),
+            anchorEndSec: roundHalf(clipStart + clipLength),
             rangeStart: zoomViewStart,
             rangeSpan: zoomSpan,
           }
@@ -590,9 +593,9 @@ export function FavoriteSongClipScrubber({
   };
 
   const handleClipLengthChange = (nextLen: number) => {
-    const safeLen = roundTenth(Math.min(30, Math.max(5, nextLen)));
+    const safeLen = roundHalf(Math.min(30, Math.max(5, nextLen)));
     const nextMaxStart = Math.max(0, durationSec - safeLen);
-    const nextStart = roundTenth(Math.min(clipStart, nextMaxStart));
+    const nextStart = roundHalf(Math.min(clipStart, nextMaxStart));
     onChange({
       ...favSong,
       durationSec,
@@ -813,10 +816,10 @@ export function FavoriteSongClipScrubber({
           </div>
         </div>
 
-        {/* 2. Magnified Precision Trimmer (smooth 0.1s resolution + wide grab handles) */}
+        {/* 2. Magnified Precision Trimmer (0.5s resolution + wide grab handles) */}
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[10px] font-semibold text-[#A5B4FC]">
-            <span>Precision Trim (Smooth 0.1s)</span>
+            <span>Precision Trim (0.5s)</span>
             <span className="font-telemetry text-zinc-400">
               {formatTimestamp(zoomViewStart, true)} –{" "}
               {formatTimestamp(Math.min(durationSec, zoomViewStart + zoomSpan), true)}
@@ -898,14 +901,14 @@ export function FavoriteSongClipScrubber({
           </div>
         </div>
 
-        {/* 3. Smooth continuous 0.1s range slider */}
+        {/* 3. Smooth continuous 0.5s range slider */}
         <div className="flex items-center gap-2.5">
           <span className="font-telemetry text-[10px] text-zinc-400">0:00</span>
           <input
             type="range"
             min={0}
             max={maxStart}
-            step={0.1}
+            step={0.5}
             value={clipStart}
             onPointerDown={() => {
               sliderDraggingRef.current = true;

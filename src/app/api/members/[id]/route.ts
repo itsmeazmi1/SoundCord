@@ -27,11 +27,11 @@ function clampInt(raw: unknown, min: number, max: number, fallback: number): num
   return Math.min(max, Math.max(min, Math.round(num)));
 }
 
-function clampTenth(raw: unknown, min: number, max: number, fallback: number): number {
+function clampHalf(raw: unknown, min: number, max: number, fallback: number): number {
   const num = typeof raw === "number" ? raw : Number(raw);
   if (!Number.isFinite(num)) return fallback;
   const clamped = Math.min(max, Math.max(min, num));
-  return Math.round(clamped * 10) / 10;
+  return Math.round(clamped * 2) / 2;
 }
 
 function cleanBannerUrl(raw: unknown): string | null {
@@ -222,11 +222,11 @@ export async function PATCH(
       ? clampInt(body.favSong.durationSec, 30, 3600, 240)
       : 240;
     const preciseClipLength = body.favSong
-      ? clampTenth(body.favSong.clipLength, 5, 30, 30)
+      ? clampHalf(body.favSong.clipLength, 5, 30, 30)
       : 30;
     const maxClipStart = Math.max(0, favoriteSongDurationSec - preciseClipLength);
     const preciseClipStart = body.favSong
-      ? clampTenth(body.favSong.clipStart, 0, maxClipStart, 0)
+      ? clampHalf(body.favSong.clipStart, 0, maxClipStart, 0)
       : 0;
     const favoriteSongClipLength = Math.round(preciseClipLength);
     const favoriteSongClipStart = Math.round(preciseClipStart);

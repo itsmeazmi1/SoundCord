@@ -86,20 +86,20 @@ export function extractYoutubeVideoId(raw: string): string | null {
   return fallback?.[1] ?? null;
 }
 
-export function roundTenth(value: number): number {
+export function roundHalf(value: number): number {
   if (!Number.isFinite(value)) return 0;
-  return Math.round(value * 10) / 10;
+  return Math.round(value * 2) / 2;
 }
 
-export function formatTimestamp(totalSeconds: number, allowTenths = false): string {
-  const safe = Math.max(0, roundTenth(totalSeconds));
+export function formatTimestamp(totalSeconds: number, allowHalf = false): string {
+  const safe = Math.max(0, roundHalf(totalSeconds));
   const whole = Math.floor(safe + 0.0001);
-  const tenths = Math.round((safe - whole) * 10);
+  const hasHalf = safe - whole >= 0.25;
   const mins = Math.floor(whole / 60);
   const secs = whole % 60;
   const base = `${mins}:${secs.toString().padStart(2, "0")}`;
-  if (allowTenths && tenths > 0 && tenths < 10) {
-    return `${base}.${tenths}`;
+  if (allowHalf && hasHalf) {
+    return `${base}.5`;
   }
   return base;
 }
@@ -109,15 +109,17 @@ export function formatClipWindow(
   clipLength: number,
   durationSec = 240
 ): string {
-  const safeLen = roundTenth(Math.min(30, Math.max(5, clipLength || 30)));
-  const maxStart = Math.max(0, roundTenth(durationSec) - safeLen);
-  const safeStart = roundTenth(Math.max(0, Math.min(clipStart || 0, maxStart)));
-  const end = roundTenth(safeStart + safeLen);
+  const safeLen = roundHalf(Math.min(30, Math.max(5, clipLength || 30)));
+  const maxStart = Math.max(0, roundHalf(durationSec) - safeLen);
+  const safeStart = roundHalf(Math.max(0, Math.min(clipStart || 0, maxStart)));
+  const end = roundHalf(safeStart + safeLen);
   const hasFrac =
-    Math.round((safeStart % 1) * 10) !== 0 ||
-    Math.round((safeLen % 1) * 10) !== 0;
+    Math.abs(safeStart - Math.round(safeStart)) >= 0.25 ||
+    Math.abs(safeLen - Math.round(safeLen)) >= 0.25;
   const lenText =
-    Math.round((safeLen % 1) * 10) !== 0 ? safeLen.toFixed(1) : String(Math.round(safeLen));
+    Math.abs(safeLen - Math.round(safeLen)) >= 0.25
+      ? safeLen.toFixed(1)
+      : String(Math.round(safeLen));
   return `${formatTimestamp(safeStart, hasFrac)} – ${formatTimestamp(end, hasFrac)} • ${lenText}s`;
 }
 
