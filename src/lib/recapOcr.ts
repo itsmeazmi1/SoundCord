@@ -126,6 +126,9 @@ function cleanTitleCase(val: string): string {
 function detectPlatform(lower: string): Platform | undefined {
   if (/tunesimo|tunes1mo/i.test(lower)) return "tunesimo";
   if (/stats\.?\s*fm|spotistats|statsfm/i.test(lower)) return "stats.fm";
+  if (/listening\s*stats|spotify|minutes\s*listened|time\s*listened/i.test(lower)) {
+    return "spotify_listening_stats";
+  }
   return undefined;
 }
 
@@ -337,6 +340,27 @@ export function parseRecapOcrText(rawText: string): ExtractedRecapFields {
           rawArtist: (artistPart || topArtist || "").trim(),
         });
         if (!topTrack && numbered[1] === "1") topTrack = (titlePart || item).trim();
+      }
+      continue;
+    }
+
+    // Handle unnumbered stacked lists under Top Artists / Top Songs (common on Spotify Listening Stats cards)
+    if (
+      (section === "artists" || section === "tracks") &&
+      !/\b(minutes?|mins?|listened|listening\s*stats|spotify|your\s*week)\b/i.test(line)
+    ) {
+      const item = cleanLineValue(line);
+      if (!item || item.length < 2) continue;
+      if (section === "artists" && topArtistsList.length < 5) {
+        topArtistsList.push(item);
+        if (!topArtist) topArtist = item;
+      } else if (section === "tracks" && topTracksList.length < 5) {
+        const [titlePart, artistPart] = item.split(/\s+[–—•·-]\s+|\s+by\s+/i);
+        topTracksList.push({
+          rawTitle: (titlePart || item).trim(),
+          rawArtist: (artistPart || topArtist || "").trim(),
+        });
+        if (!topTrack) topTrack = (titlePart || item).trim();
       }
     }
   }

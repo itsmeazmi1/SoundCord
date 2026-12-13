@@ -26,7 +26,7 @@ create table if not exists public.members (
 create table if not exists public.recaps (
   id text primary key default encode(gen_random_bytes(12), 'hex'),
   member_id text not null references public.members(id) on delete cascade,
-  platform text not null check (platform in ('tunesimo', 'stats.fm')),
+  platform text not null check (platform in ('tunesimo', 'stats.fm', 'spotify_listening_stats')),
   timeframe text not null check (timeframe in ('weekly', 'monthly')),
   period_label text not null,
   month_year text not null,

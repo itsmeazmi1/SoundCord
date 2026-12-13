@@ -121,26 +121,45 @@ export async function POST(req: NextRequest) {
       topGenre?: string;
       totalMinutes?: number;
       totalStreams?: number;
-      topArtists?: { name: string; minutes?: number; streams?: number }[];
-      topTracks?: { title: string; artist: string; streams?: number }[];
+      topArtists?: { name: string; minutes?: number; streams?: number; imageUrl?: string }[];
+      topTracks?: { title: string; artist: string; streams?: number; artworkUrl?: string }[];
       genres?: string[];
       caption?: string;
       rawJson?: string;
     };
 
     const timeframe = body.timeframe === "monthly" ? "monthly" : "weekly";
-    const platform = timeframe === "weekly" ? "tunesimo" : "stats.fm";
+    const platform =
+      timeframe === "monthly"
+        ? "stats.fm"
+        : body.platform === "spotify_listening_stats"
+          ? "spotify_listening_stats"
+          : "tunesimo";
+    const isSpotifyWeekly = platform === "spotify_listening_stats";
+
     const periodLabel = body.periodLabel?.trim() || "Dec 2026";
     const monthYear = body.monthYear?.trim() || "2026-12";
-    const topArtist = body.topArtist?.trim();
-    const topTrack = body.topTrack?.trim();
-    const topGenre = body.topGenre?.trim() || "Electronic";
+    const rawArtists = Array.isArray(body.topArtists) ? body.topArtists : [];
+    const rawTracks = Array.isArray(body.topTracks) ? body.topTracks : [];
+
+    const topArtist = body.topArtist?.trim() || rawArtists[0]?.name?.trim() || "";
+    const topTrack = body.topTrack?.trim() || rawTracks[0]?.title?.trim() || "";
+    const topGenre = body.topGenre?.trim() || "Pop";
     const totalMinutes = Math.max(0, Math.round(Number(body.totalMinutes) || 0));
-    const totalStreams = Math.max(0, Math.round(Number(body.totalStreams) || 0));
+    const totalStreams = isSpotifyWeekly
+      ? 0
+      : Math.max(0, Math.round(Number(body.totalStreams) || 0));
 
     if (!topArtist || !topTrack) {
       return NextResponse.json(
         { error: "Top Artist and Top Track are required." },
+        { status: 400 }
+      );
+    }
+
+    if (isSpotifyWeekly && totalMinutes <= 0) {
+      return NextResponse.json(
+        { error: "Total Minutes must be a positive number for Spotify Listening Stats." },
         { status: 400 }
       );
     }
@@ -157,13 +176,44 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const topArtists = Array.isArray(body.topArtists) && body.topArtists.length > 0
-      ? body.topArtists
-      : [{ name: topArtist, minutes: Math.round(totalMinutes * 0.35) }];
+    const topArtists =
+      rawArtists.length > 0
+        ? rawArtists
+            .filter((a) => a.name?.trim())
+            .slice(0, 5)
+            .map((a) => ({
+              name: a.name.trim(),
+              ...(isSpotifyWeekly
+                ? {}
+                : {
+                    ...(typeof a.minutes === "number" && a.minutes > 0
+                      ? { minutes: Math.round(a.minutes) }
+                      : {}),
+                  }),
+              ...(a.imageUrl?.trim() ? { imageUrl: a.imageUrl.trim() } : {}),
+            }))
+        : [
+            isSpotifyWeekly
+              ? { name: topArtist }
+              : { name: topArtist, minutes: Math.round(totalMinutes * 0.35) },
+          ];
 
-    const topTracks = Array.isArray(body.topTracks) && body.topTracks.length > 0
-      ? body.topTracks
-      : [{ title: topTrack, artist: topArtist }];
+    const topTracks =
+      rawTracks.length > 0
+        ? rawTracks
+            .filter((t) => t.title?.trim())
+            .slice(0, 5)
+            .map((t) => ({
+              title: t.title.trim(),
+              artist: t.artist?.trim() || topArtist,
+              ...(!isSpotifyWeekly &&
+              typeof t.streams === "number" &&
+              t.streams > 0
+                ? { streams: Math.round(t.streams) }
+                : {}),
+              ...(t.artworkUrl?.trim() ? { artworkUrl: t.artworkUrl.trim() } : {}),
+            }))
+        : [{ title: topTrack, artist: topArtist }];
 
     const genres = Array.isArray(body.genres) && body.genres.length > 0
       ? body.genres
@@ -200,7 +250,12 @@ export async function POST(req: NextRequest) {
         });
         await sendRecapDiscordWebhook({
           id: created.id,
-          platform: created.platform === "tunesimo" ? "tunesimo" : "stats.fm",
+          platform:
+            created.platform === "tunesimo"
+              ? "tunesimo"
+              : created.platform === "spotify_listening_stats"
+                ? "spotify_listening_stats"
+                : "stats.fm",
           timeframe: created.timeframe === "monthly" ? "monthly" : "weekly",
           periodLabel: created.periodLabel,
           monthYear: created.monthYear,

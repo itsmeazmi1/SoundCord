@@ -46,6 +46,8 @@ export function RecapDetailModal({
   if (!recap) return null;
 
   const isOwner = Boolean(member && member.id === recap.memberId);
+  const isSpotifyStats = recap.platform === "spotify_listening_stats";
+  const platformLabel = isSpotifyStats ? "Spotify Stats" : recap.platform;
 
   const submitComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,12 +95,14 @@ export function RecapDetailModal({
               <div className="mb-4 flex items-center justify-between">
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-extrabold uppercase tracking-wider ${
-                    recap.platform === "tunesimo"
-                      ? "bg-pink-500/20 text-pink-300"
-                      : "bg-spotify/20 text-spotify-bright"
+                    isSpotifyStats
+                      ? "bg-gradient-to-r from-[#8B5CF6]/25 to-[#3B82F6]/25 text-[#E0E7FF]"
+                      : recap.platform === "tunesimo"
+                        ? "bg-pink-500/20 text-pink-300"
+                        : "bg-spotify/20 text-spotify-bright"
                   }`}
                 >
-                  {recap.platform}
+                  {platformLabel}
                 </span>
                 <span className="text-xs font-semibold text-zinc-400">
                   {recap.periodLabel}
@@ -114,19 +118,21 @@ export function RecapDetailModal({
                 Top Track:{" "}
                 <span className="font-semibold text-white">{recap.topTrack}</span>
               </p>
-              <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className={`mt-5 grid gap-3 ${isSpotifyStats ? "grid-cols-1" : "grid-cols-2"}`}>
                 <div className="rounded-xl bg-white/[0.04] p-3">
                   <span className="text-[11px] uppercase text-zinc-400">Minutes</span>
                   <p className="text-xl font-bold text-white">
                     {recap.totalMinutes.toLocaleString()}
                   </p>
                 </div>
-                <div className="rounded-xl bg-white/[0.04] p-3">
-                  <span className="text-[11px] uppercase text-zinc-400">Streams</span>
-                  <p className="text-xl font-bold text-spotify">
-                    {recap.totalStreams.toLocaleString()}
-                  </p>
-                </div>
+                {!isSpotifyStats && (
+                  <div className="rounded-xl bg-white/[0.04] p-3">
+                    <span className="text-[11px] uppercase text-zinc-400">Streams</span>
+                    <p className="text-xl font-bold text-spotify">
+                      {recap.totalStreams.toLocaleString()}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -205,8 +211,10 @@ export function RecapDetailModal({
               </span>
               <span className="inline-flex items-center gap-1 rounded-lg bg-white/[0.05] px-2.5 py-1 text-zinc-300">
                 <Clock className="h-3.5 w-3.5 text-spotify" />
-                {recap.totalMinutes.toLocaleString()} mins •{" "}
-                {recap.totalStreams.toLocaleString()} streams
+                {recap.totalMinutes.toLocaleString()} mins
+                {!isSpotifyStats && recap.totalStreams > 0
+                  ? ` • ${recap.totalStreams.toLocaleString()} streams`
+                  : ""}
               </span>
             </div>
 
@@ -220,12 +228,17 @@ export function RecapDetailModal({
                   {recap.topArtists.slice(0, 5).map((artist, idx) => (
                     <div
                       key={`${artist.name}-${idx}`}
-                      className="flex items-center rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs"
+                      className="flex items-center gap-2 rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs"
                     >
-                      <span className="font-medium text-zinc-100">
-                        <span className="mr-2 font-mono text-zinc-500">
-                          0{idx + 1}
-                        </span>
+                      <span className="font-mono text-zinc-500">0{idx + 1}</span>
+                      {artist.imageUrl ? (
+                        <img
+                          src={artist.imageUrl}
+                          alt={artist.name}
+                          className="h-5 w-5 shrink-0 rounded-full object-cover ring-1 ring-white/15"
+                        />
+                      ) : null}
+                      <span className="truncate font-medium text-zinc-100">
                         {artist.name}
                       </span>
                     </div>
@@ -241,29 +254,41 @@ export function RecapDetailModal({
                   Top Tracks
                 </h4>
                 <div className="space-y-1.5">
-                  {(showAllTracks ? recap.topTracks : recap.topTracks.slice(0, 3)).map((t, idx) => (
+                  {(isSpotifyStats || showAllTracks
+                    ? recap.topTracks
+                    : recap.topTracks.slice(0, 3)
+                  ).map((t, idx) => (
                     <div
                       key={`${t.title}-${idx}`}
                       className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs"
                     >
-                      <div className="min-w-0">
-                        <span className="block truncate font-medium text-zinc-100">
-                          {idx + 1}. {t.title}
-                        </span>
-                        {t.artist && (
-                          <span className="block truncate text-[11px] text-zinc-400">
-                            {t.artist}
+                      <div className="flex min-w-0 items-center gap-2">
+                        {t.artworkUrl ? (
+                          <img
+                            src={t.artworkUrl}
+                            alt={t.title}
+                            className="h-6 w-6 shrink-0 rounded object-cover ring-1 ring-white/10"
+                          />
+                        ) : null}
+                        <div className="min-w-0">
+                          <span className="block truncate font-medium text-zinc-100">
+                            {idx + 1}. {t.title}
                           </span>
-                        )}
+                          {t.artist && (
+                            <span className="block truncate text-[11px] text-zinc-400">
+                              {t.artist}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      {typeof t.streams === "number" && t.streams > 0 ? (
+                      {!isSpotifyStats && typeof t.streams === "number" && t.streams > 0 ? (
                         <span className="font-mono shrink-0 text-[#38BDF8]">
                           {t.streams.toLocaleString()} {t.streams === 1 ? "time" : "times"}
                         </span>
                       ) : null}
                     </div>
                   ))}
-                  {recap.topTracks.length > 3 && (
+                  {!isSpotifyStats && recap.topTracks.length > 3 && (
                     <button
                       type="button"
                       onClick={() => setShowAllTracks((prev) => !prev)}

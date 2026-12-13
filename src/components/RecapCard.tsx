@@ -63,11 +63,14 @@ export function RecapCard({
   }, [menuOpen]);
 
   const isTunesimo = recap.platform === "tunesimo";
+  const isSpotifyStats = recap.platform === "spotify_listening_stats";
   const isOwner = Boolean(member && member.id === recap.memberId);
   const compactPeriod = formatCompactPeriodLabel(recap);
-  const visibleTracks = showAllTracks
-    ? recap.topTracks
-    : recap.topTracks.slice(0, 3);
+  const visibleTracks =
+    isSpotifyStats || showAllTracks
+      ? recap.topTracks
+      : recap.topTracks.slice(0, 3);
+  const platformLabel = isSpotifyStats ? "Spotify Stats" : recap.platform;
 
   const handleCommentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,12 +125,14 @@ export function RecapCard({
           <div className="flex flex-col items-end gap-1">
             <span
               className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
-                isTunesimo
-                  ? "bg-violet-500/20 text-violet-200 ring-1 ring-violet-400/40"
-                  : "bg-sky-500/15 text-[#38BDF8] ring-1 ring-sky-400/40"
+                isSpotifyStats
+                  ? "bg-gradient-to-r from-[#8B5CF6]/25 to-[#3B82F6]/25 text-[#E0E7FF] ring-1 ring-[#38BDF8]/40"
+                  : isTunesimo
+                    ? "bg-violet-500/20 text-violet-200 ring-1 ring-violet-400/40"
+                    : "bg-sky-500/15 text-[#38BDF8] ring-1 ring-sky-400/40"
               }`}
             >
-              {recap.platform}
+              {platformLabel}
             </span>
           </div>
 
@@ -273,36 +278,84 @@ export function RecapCard({
               <Clock className="h-3.5 w-3.5 text-[#8B5CF6]" />
               {recap.totalMinutes.toLocaleString()} MIN
             </span>
-            <span className="font-telemetry inline-flex items-center gap-1.5 text-[#A5B4FC]">
-              <Headphones className="h-3.5 w-3.5 text-[#3B82F6]" />
-              {recap.totalStreams.toLocaleString()}x STREAMS
-            </span>
+            {!isSpotifyStats && recap.totalStreams > 0 ? (
+              <span className="font-telemetry inline-flex items-center gap-1.5 text-[#A5B4FC]">
+                <Headphones className="h-3.5 w-3.5 text-[#3B82F6]" />
+                {recap.totalStreams.toLocaleString()}x STREAMS
+              </span>
+            ) : isSpotifyStats ? (
+              <span className="font-telemetry text-[10px] uppercase tracking-wider text-[#A5B4FC]/80">
+                Top {recap.topArtists.length} Artists • Top {recap.topTracks.length} Tracks
+              </span>
+            ) : null}
           </div>
+
+          {isSpotifyStats && recap.topArtists.length > 0 && (
+            <div className="mt-3 space-y-1 rounded-xl border border-violet-500/[0.12] bg-[#090914]/55 p-2.5">
+              <p className="pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A5B4FC]/80">
+                Top Artists
+              </p>
+              {recap.topArtists.slice(0, 5).map((artist, idx) => (
+                <div
+                  key={`${artist.name}-${idx}`}
+                  className="flex items-center gap-2 text-[11px]"
+                >
+                  <span className="font-telemetry w-4 shrink-0 text-[#A5B4FC]/60">
+                    {idx + 1}.
+                  </span>
+                  {artist.imageUrl ? (
+                    <img
+                      src={artist.imageUrl}
+                      alt={artist.name}
+                      className="h-4 w-4 shrink-0 rounded-full object-cover ring-1 ring-violet-400/25"
+                    />
+                  ) : null}
+                  <span className="min-w-0 truncate font-medium text-[#F8FAFC]">
+                    {artist.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {recap.topTracks.length > 0 && (
             <div className="mt-3 space-y-1 rounded-xl border border-violet-500/[0.12] bg-[#090914]/55 p-2.5">
+              {isSpotifyStats && (
+                <p className="pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[#38BDF8]/80">
+                  Top Tracks
+                </p>
+              )}
               {visibleTracks.map((t, idx) => (
                 <div
                   key={`${t.title}-${idx}`}
                   className="flex items-center justify-between gap-2 text-[11px]"
                 >
-                  <span className="min-w-0 truncate text-[#F8FAFC]">
-                    <span className="font-telemetry mr-1.5 text-[#A5B4FC]/60">
+                  <span className="flex min-w-0 items-center gap-1.5 text-[#F8FAFC]">
+                    <span className="font-telemetry shrink-0 text-[#A5B4FC]/60">
                       {idx + 1}.
                     </span>
-                    {t.title}
-                    {t.artist ? (
-                      <span className="text-[#CBD5E1]/60"> • {t.artist}</span>
+                    {isSpotifyStats && t.artworkUrl ? (
+                      <img
+                        src={t.artworkUrl}
+                        alt={t.title}
+                        className="h-4 w-4 shrink-0 rounded object-cover ring-1 ring-violet-400/25"
+                      />
                     ) : null}
+                    <span className="truncate">
+                      {t.title}
+                      {t.artist ? (
+                        <span className="text-[#CBD5E1]/60"> • {t.artist}</span>
+                      ) : null}
+                    </span>
                   </span>
-                  {typeof t.streams === "number" && t.streams > 0 ? (
+                  {!isSpotifyStats && typeof t.streams === "number" && t.streams > 0 ? (
                     <span className="font-telemetry shrink-0 text-[#38BDF8]">
                       {t.streams.toLocaleString()} {t.streams === 1 ? "time" : "times"}
                     </span>
                   ) : null}
                 </div>
               ))}
-              {recap.topTracks.length > 3 && (
+              {!isSpotifyStats && recap.topTracks.length > 3 && (
                 <button
                   type="button"
                   onClick={() => setShowAllTracks((prev) => !prev)}

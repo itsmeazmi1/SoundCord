@@ -37,7 +37,18 @@ import {
 } from "@/lib/weeks";
 import { useAuth } from "./AuthContext";
 import { DiscordIcon } from "./DiscordIcon";
+import {
+  SpotifyListeningStatsFields,
+  type SpotifyArtistSlot,
+  type SpotifyTrackSlot,
+} from "./SpotifyListeningStatsFields";
 import type { Platform, RecapDTO, Timeframe } from "@/lib/types";
+
+const EMPTY_SPOTIFY_ARTISTS = (): SpotifyArtistSlot[] =>
+  Array.from({ length: 5 }, () => ({ name: "" }));
+
+const EMPTY_SPOTIFY_TRACKS = (): SpotifyTrackSlot[] =>
+  Array.from({ length: 5 }, () => ({ title: "", artist: "" }));
 
 const SAMPLE_TUNESIMO_JSON = {
   platform: "tunesimo",
@@ -106,8 +117,13 @@ export function UploadRecapForm({
   const recentMonths = useMemo(() => getRecentMonthYears(12), []);
 
   const [timeframe, setTimeframe] = useState<Timeframe>("weekly");
-  const platform: Platform = timeframe === "weekly" ? "tunesimo" : "stats.fm";
+  const [weeklySource, setWeeklySource] = useState<
+    "tunesimo" | "spotify_listening_stats"
+  >("tunesimo");
+  const platform: Platform =
+    timeframe === "weekly" ? weeklySource : "stats.fm";
   const timeframeTouchedRef = useRef(Boolean(initialWeek));
+  const sourceTouchedRef = useRef(false);
   const weekTouchedRef = useRef(Boolean(initialWeek));
   const [monthYear, setMonthYear] = useState(startingWeek.monthYear);
   const [selectedWeekNum, setSelectedWeekNum] = useState<number>(
@@ -137,6 +153,12 @@ export function UploadRecapForm({
   const [totalStreams, setTotalStreams] = useState("");
   const [artistsCsv, setArtistsCsv] = useState("");
   const [genresCsv, setGenresCsv] = useState("");
+  const [spotifyArtists, setSpotifyArtists] = useState<SpotifyArtistSlot[]>(
+    EMPTY_SPOTIFY_ARTISTS
+  );
+  const [spotifyTracks, setSpotifyTracks] = useState<SpotifyTrackSlot[]>(
+    EMPTY_SPOTIFY_TRACKS
+  );
   const [caption, setCaption] = useState("");
 
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -198,6 +220,24 @@ export function UploadRecapForm({
       setTimeframe(result.timeframe);
       filled.push("Timeframe");
     }
+
+    const effectiveSource =
+      nextTimeframe === "weekly" &&
+      !sourceTouchedRef.current &&
+      result.platform === "spotify_listening_stats"
+        ? "spotify_listening_stats"
+        : nextTimeframe === "weekly"
+          ? weeklySource
+          : "stats.fm";
+
+    if (
+      nextTimeframe === "weekly" &&
+      !sourceTouchedRef.current &&
+      (result.platform === "spotify_listening_stats" ||
+        result.platform === "tunesimo")
+    ) {
+      setWeeklySource(result.platform);
+    }
     if (!weekTouchedRef.current) {
       const hasExplicitRange = Boolean(
         result.dateLabel && /[–\-—]/.test(result.dateLabel)
@@ -247,12 +287,31 @@ export function UploadRecapForm({
       setTotalMinutes(String(result.minutesPlayed));
       filled.push("Minutes Played");
     }
-    if (result.tracksPlayed !== undefined) {
+    if (
+      result.tracksPlayed !== undefined &&
+      effectiveSource !== "spotify_listening_stats"
+    ) {
       setTotalStreams(String(result.tracksPlayed));
       filled.push("Tracks Played");
     }
     if (result.topArtists.length > 0) {
       setArtistsCsv(result.topArtists.map((a) => a.name).join(", "));
+      const nextArtists = EMPTY_SPOTIFY_ARTISTS();
+      result.topArtists.slice(0, 5).forEach((a, i) => {
+        nextArtists[i] = { name: a.name };
+      });
+      setSpotifyArtists(nextArtists);
+    }
+    if (result.topTracks.length > 0) {
+      const nextTracks = EMPTY_SPOTIFY_TRACKS();
+      result.topTracks.slice(0, 5).forEach((t, i) => {
+        nextTracks[i] = {
+          title: t.resolvedTitle,
+          artist: t.resolvedArtist || primaryArtist || "",
+          artworkUrl: t.artworkUrl || t.matches[0]?.artworkUrl,
+        };
+      });
+      setSpotifyTracks(nextTracks);
     }
 
     setScanResult(result);
@@ -442,27 +501,68 @@ export function UploadRecapForm({
     setError(null);
     setSubmitting(true);
     try {
-      const topArtists = artistsCsv
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((name, idx) => ({
-          name,
-          minutes: Math.max(
-            60,
-            Math.round((Number(totalMinutes) || 1000) * Math.max(0.08, 0.35 - idx * 0.06))
-          ),
-        }));
+      const isSpotifyWeekly = platform === "spotify_listening_stats";
+      const parsedMinutes = Math.max(0, Math.round(Number(totalMinutes) || 0));
+
+      if (isSpotifyWeekly && parsedMinutes <= 0) {
+        setError("Total Minutes is required and must be greater than 0.");
+        setSubmitting(false);
+        return;
+      }
 
       const genres = genresCsv
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
 
-      const topTracks =
-        scannedTracks.length > 0
+      const finalTopArtist = isSpotifyWeekly
+        ? spotifyArtists[0]?.name.trim() || ""
+        : topArtist.trim();
+      const finalTopTrack = isSpotifyWeekly
+        ? spotifyTracks[0]?.title.trim() || ""
+        : topTrack.trim();
+
+      if (!finalTopArtist || !finalTopTrack) {
+        setError("Top #1 Artist and Top #1 Track are required.");
+        setSubmitting(false);
+        return;
+      }
+
+      const topArtists = isSpotifyWeekly
+        ? spotifyArtists
+            .filter((a) => a.name.trim())
+            .slice(0, 5)
+            .map((a) => ({
+              name: a.name.trim(),
+              ...(a.imageUrl ? { imageUrl: a.imageUrl } : {}),
+            }))
+        : artistsCsv
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((name, idx) => ({
+              name,
+              minutes: Math.max(
+                60,
+                Math.round(
+                  (Number(totalMinutes) || 1000) * Math.max(0.08, 0.35 - idx * 0.06)
+                )
+              ),
+            }));
+
+      const topTracks = isSpotifyWeekly
+        ? spotifyTracks
+            .filter((t) => t.title.trim())
+            .slice(0, 5)
+            .map((t) => ({
+              title: t.title.trim(),
+              artist: t.artist.trim() || finalTopArtist,
+              ...(t.artworkUrl ? { artworkUrl: t.artworkUrl } : {}),
+            }))
+        : scannedTracks.length > 0
           ? scannedTracks.map((t, idx) => ({
-              title: idx === 0 && topTrack.trim() ? topTrack.trim() : t.resolvedTitle,
+              title:
+                idx === 0 && topTrack.trim() ? topTrack.trim() : t.resolvedTitle,
               artist: t.resolvedArtist || topArtist.trim(),
               streams: t.playCount,
               artworkUrl: t.artworkUrl || t.matches[0]?.artworkUrl,
@@ -478,11 +578,11 @@ export function UploadRecapForm({
           periodLabel,
           monthYear,
           imageUrl,
-          topArtist,
-          topTrack,
-          topGenre: topGenre || genres[0] || "Electronic",
-          totalMinutes: Number(totalMinutes) || 0,
-          totalStreams: Number(totalStreams) || 0,
+          topArtist: finalTopArtist,
+          topTrack: finalTopTrack,
+          topGenre: topGenre || genres[0] || "Pop",
+          totalMinutes: parsedMinutes,
+          totalStreams: isSpotifyWeekly ? 0 : Number(totalStreams) || 0,
           topArtists,
           topTracks,
           genres,
@@ -536,7 +636,9 @@ export function UploadRecapForm({
           >
             <span>Weekly</span>
             <span className="rounded-md bg-black/25 px-1.5 py-0.5 text-[10px] font-semibold opacity-90">
-              Tunesimo
+              {weeklySource === "spotify_listening_stats"
+                ? "Spotify Stats"
+                : "Tunesimo"}
             </span>
           </button>
           <button
@@ -574,6 +676,65 @@ export function UploadRecapForm({
           {jsonMode ? "Hide JSON Importer" : "Import JSON"}
         </button>
       </div>
+
+      {/* Weekly Source Selector (Tunesimo vs Spotify Listening Stats) */}
+      {timeframe === "weekly" && (
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => {
+              sourceTouchedRef.current = true;
+              setWeeklySource("tunesimo");
+            }}
+            className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition ${
+              weeklySource === "tunesimo"
+                ? "border-[#8B5CF6] bg-gradient-to-br from-[#8B5CF6]/20 to-[#3B82F6]/10 shadow-[0_0_20px_rgba(139,92,246,0.28)]"
+                : "border-white/10 bg-[#090914]/75 hover:border-violet-400/35"
+            }`}
+          >
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-[#F8FAFC]">
+                Tunesimo Weekly
+              </span>
+              {weeklySource === "tunesimo" && (
+                <span className="rounded-full bg-[#8B5CF6]/30 px-2 py-0.5 text-[10px] font-bold text-[#A5B4FC]">
+                  Selected
+                </span>
+              )}
+            </div>
+            <span className="mt-1 text-[11px] text-[#CBD5E1]/80">
+              Includes play counts, streams &amp; weekly graphic OCR
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sourceTouchedRef.current = true;
+              setWeeklySource("spotify_listening_stats");
+            }}
+            className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition ${
+              weeklySource === "spotify_listening_stats"
+                ? "border-[#3B82F6] bg-gradient-to-br from-[#8B5CF6]/20 to-[#3B82F6]/20 shadow-[0_0_20px_rgba(59,130,246,0.3)]"
+                : "border-white/10 bg-[#090914]/75 hover:border-blue-400/35"
+            }`}
+          >
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-[#F8FAFC]">
+                Spotify Listening Stats
+              </span>
+              {weeklySource === "spotify_listening_stats" && (
+                <span className="rounded-full bg-[#3B82F6]/30 px-2 py-0.5 text-[10px] font-bold text-[#38BDF8]">
+                  Selected
+                </span>
+              )}
+            </div>
+            <span className="mt-1 text-[11px] text-[#CBD5E1]/80">
+              Total minutes + Top 5 artists &amp; tracks (no play counts)
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Current Week Badge + Missed-Week Catch-Up Picker */}
       {timeframe === "weekly" && (
@@ -864,7 +1025,7 @@ export function UploadRecapForm({
                                   — {track.resolvedArtist}
                                 </span>
                               )}
-                              {track.playCount ? (
+                              {track.playCount && platform !== "spotify_listening_stats" ? (
                                 <span className="ml-2 rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
                                   {track.playCount}× plays
                                 </span>
@@ -934,10 +1095,14 @@ export function UploadRecapForm({
                 ? `Scanning recap image... (${scanProgress}%)`
                 : uploadingImage
                   ? "Uploading graphic..."
-                  : "Drop your Tunesimo / stats.fm screenshot here, or click to browse"}
+                  : platform === "spotify_listening_stats"
+                    ? "Drop your Spotify Listening Stats weekly card here, or click to browse"
+                    : "Drop your Tunesimo / stats.fm screenshot here, or click to browse"}
             </span>
             <span className="mt-1 text-xs text-zinc-500">
-              PNG, JPG, or WebP up to 8 MB — auto-extracts artist, track, minutes &amp; streams
+              {platform === "spotify_listening_stats"
+                ? "PNG, JPG, or WebP up to 8 MB — auto-extracts minutes, Top 5 artists & Top 5 tracks"
+                : "PNG, JPG, or WebP up to 8 MB — auto-extracts artist, track, minutes & streams"}
             </span>
             <input
               type="file"
@@ -952,7 +1117,7 @@ export function UploadRecapForm({
         )}
       </div>
 
-      {/* Structured Tagging Fields */}
+      {/* Date Range & Month/Year */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         <div>
           <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
@@ -990,104 +1155,121 @@ export function UploadRecapForm({
             className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white outline-none focus:border-spotify"
           />
         </div>
-
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
-            Top Artist *
-          </label>
-          <input
-            type="text"
-            required
-            value={topArtist}
-            onChange={(e) => setTopArtist(e.target.value)}
-            placeholder="e.g. Fred again.."
-            className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
-            Top Track *
-          </label>
-          <input
-            type="text"
-            required
-            value={topTrack}
-            onChange={(e) => setTopTrack(e.target.value)}
-            placeholder="e.g. places to be"
-            className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
-            Top Genre *
-          </label>
-          <input
-            type="text"
-            required
-            value={topGenre}
-            onChange={(e) => setTopGenre(e.target.value)}
-            placeholder="e.g. UK Garage"
-            className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
-              Total Minutes
-            </label>
-            <input
-              type="number"
-              min={0}
-              value={totalMinutes}
-              onChange={(e) => setTotalMinutes(e.target.value)}
-              placeholder="2150"
-              className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
-              Total Streams
-            </label>
-            <input
-              type="number"
-              min={0}
-              value={totalStreams}
-              onChange={(e) => setTotalStreams(e.target.value)}
-              placeholder="580"
-              className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
-            Top 5 Artists (comma-separated, for Music Twin)
-          </label>
-          <input
-            type="text"
-            value={artistsCsv}
-            onChange={(e) => setArtistsCsv(e.target.value)}
-            placeholder="Fred again.., Jamie xx, Kaytranada"
-            className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
-            Other Genres (comma-separated)
-          </label>
-          <input
-            type="text"
-            value={genresCsv}
-            onChange={(e) => setGenresCsv(e.target.value)}
-            placeholder="UK Garage, Electronic, Synthpop"
-            className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
-          />
-        </div>
       </div>
+
+      {platform === "spotify_listening_stats" ? (
+        <SpotifyListeningStatsFields
+          totalMinutes={totalMinutes}
+          onChangeMinutes={setTotalMinutes}
+          topGenre={topGenre}
+          onChangeTopGenre={setTopGenre}
+          genresCsv={genresCsv}
+          onChangeGenresCsv={setGenresCsv}
+          artists={spotifyArtists}
+          onChangeArtists={setSpotifyArtists}
+          tracks={spotifyTracks}
+          onChangeTracks={setSpotifyTracks}
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+              Top Artist *
+            </label>
+            <input
+              type="text"
+              required
+              value={topArtist}
+              onChange={(e) => setTopArtist(e.target.value)}
+              placeholder="e.g. Fred again.."
+              className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+              Top Track *
+            </label>
+            <input
+              type="text"
+              required
+              value={topTrack}
+              onChange={(e) => setTopTrack(e.target.value)}
+              placeholder="e.g. places to be"
+              className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+              Top Genre *
+            </label>
+            <input
+              type="text"
+              required
+              value={topGenre}
+              onChange={(e) => setTopGenre(e.target.value)}
+              placeholder="e.g. UK Garage"
+              className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                Total Minutes
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={totalMinutes}
+                onChange={(e) => setTotalMinutes(e.target.value)}
+                placeholder="2150"
+                className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                Total Streams
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={totalStreams}
+                onChange={(e) => setTotalStreams(e.target.value)}
+                placeholder="580"
+                className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+              Top 5 Artists (comma-separated, for Music Twin)
+            </label>
+            <input
+              type="text"
+              value={artistsCsv}
+              onChange={(e) => setArtistsCsv(e.target.value)}
+              placeholder="Fred again.., Jamie xx, Kaytranada"
+              className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+              Other Genres (comma-separated)
+            </label>
+            <input
+              type="text"
+              value={genresCsv}
+              onChange={(e) => setGenresCsv(e.target.value)}
+              placeholder="UK Garage, Electronic, Synthpop"
+              className="w-full rounded-xl border border-white/10 bg-[#121212] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-spotify"
+            />
+          </div>
+        </div>
+      )}
 
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
@@ -1332,7 +1514,13 @@ export function EditRecapModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div
+            className={`grid gap-2.5 ${
+              recap.platform === "spotify_listening_stats"
+                ? "grid-cols-2"
+                : "grid-cols-3"
+            }`}
+          >
             <div>
               <label className="mb-1 block text-xs font-semibold text-zinc-400">
                 Genre
@@ -1351,24 +1539,26 @@ export function EditRecapModal({
               </label>
               <input
                 type="number"
-                min={0}
+                min={recap.platform === "spotify_listening_stats" ? 1 : 0}
                 value={totalMinutes}
                 onChange={(e) => setTotalMinutes(e.target.value)}
                 className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white outline-none focus:border-spotify"
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-400">
-                Streams
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={totalStreams}
-                onChange={(e) => setTotalStreams(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white outline-none focus:border-spotify"
-              />
-            </div>
+            {recap.platform !== "spotify_listening_stats" && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-400">
+                  Streams
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={totalStreams}
+                  onChange={(e) => setTotalStreams(e.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white outline-none focus:border-spotify"
+                />
+              </div>
+            )}
           </div>
 
           <div>

@@ -217,7 +217,11 @@ export function toRecapDTO(
     id: recap.id,
     memberId: recap.memberId,
     member: toMemberSummary(recap.member),
-    platform: (recap.platform === "tunesimo" ? "tunesimo" : "stats.fm") as Platform,
+    platform: (recap.platform === "tunesimo"
+      ? "tunesimo"
+      : recap.platform === "spotify_listening_stats"
+        ? "spotify_listening_stats"
+        : "stats.fm") as Platform,
     timeframe: (recap.timeframe === "weekly" ? "weekly" : "monthly") as Timeframe,
     periodLabel: recap.periodLabel,
     monthYear: recap.monthYear,

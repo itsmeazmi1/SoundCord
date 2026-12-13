@@ -144,11 +144,13 @@ export function computeServerInsights(
   let totalStreams = 0;
   let tunesimo = 0;
   let statsfm = 0;
+  let spotifyListeningStats = 0;
 
   for (const r of filtered) {
     totalMinutes += r.totalMinutes;
     totalStreams += r.totalStreams;
     if (r.platform === "tunesimo") tunesimo += 1;
+    else if (r.platform === "spotify_listening_stats") spotifyListeningStats += 1;
     else statsfm += 1;
 
     // 1. Aggregate Top Artists (#1 = 3 pts, #2 = 2 pts, #3 = 1 pt per member recap)
@@ -216,7 +218,10 @@ export function computeServerInsights(
       });
     }
 
-    recapTracks.forEach((t, idx) => {
+    recapTracks.forEach((t) => {
+      if (typeof t.streams !== "number" || t.streams <= 0) {
+        return;
+      }
       const title = t.title.trim();
       const artist = (t.artist || r.topArtist).trim();
       const key = `${normalizeLookupKey(title)}::${primaryArtistKey(artist)}`;
@@ -231,12 +236,7 @@ export function computeServerInsights(
       if (!existing.artworkUrl && t.artworkUrl) {
         existing.artworkUrl = t.artworkUrl;
       }
-      const trackWeight =
-        typeof t.streams === "number" && t.streams > 0
-          ? t.streams
-          : idx === 0
-            ? Math.max(5, Math.round(r.totalStreams / 50))
-            : Math.max(2, 5 - idx);
+      const trackWeight = t.streams;
       existing.score += trackWeight;
       existing.mentions += 1;
       pushUniqueListener(existing.listeners, r.member);
@@ -362,7 +362,7 @@ export function computeServerInsights(
     topArtistsChart,
     topTracksChart,
     dominantGenres,
-    platformSplit: { tunesimo, statsfm },
+    platformSplit: { tunesimo, statsfm, spotifyListeningStats },
     leaderboard,
     availableMonths,
   };

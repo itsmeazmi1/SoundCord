@@ -148,7 +148,9 @@ export default function LeaderboardsPage() {
   const maxArtistScore = insights?.topArtistsChart[0]?.score || 1;
   const maxTrackScore = insights?.topTracksChart[0]?.score || 1;
   const totalPlatformCount =
-    (insights?.platformSplit.tunesimo ?? 0) + (insights?.platformSplit.statsfm ?? 0) || 1;
+    (insights?.platformSplit.tunesimo ?? 0) +
+      (insights?.platformSplit.statsfm ?? 0) +
+      (insights?.platformSplit.spotifyListeningStats ?? 0) || 1;
 
   const topListener = insights?.leaderboard[0] ?? null;
   const podiumEntries = useMemo(() => {
@@ -202,7 +204,7 @@ export default function LeaderboardsPage() {
                 Leaderboards &amp; Server Charts
               </h1>
               <p className="mt-1 text-xs text-[#CBD5E1] sm:text-sm">
-                Showing <span className="font-semibold text-[#38BDF8]">{scopeLabel}</span> — live stats across Tunesimo &amp; stats.fm.
+                Showing <span className="font-semibold text-[#38BDF8]">{scopeLabel}</span> — live stats across Tunesimo, Spotify Listening Stats &amp; stats.fm.
               </p>
             </div>
 
@@ -395,7 +397,9 @@ export default function LeaderboardsPage() {
                           </div>
                         </div>
                       ) : (
-                        <p className="mt-3 text-sm text-slate-500">No track data yet</p>
+                        <p className="mt-3 text-sm text-slate-500">
+                          No track play-count data yet
+                        </p>
                       )}
                     </div>
                     <button
@@ -475,12 +479,15 @@ export default function LeaderboardsPage() {
                     </div>
 
                     <div className="flex flex-col justify-center rounded-xl border border-violet-500/[0.16] bg-[#090914]/70 p-5">
-                      <div className="mb-3 flex items-center justify-between text-xs font-semibold">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
                         <span className="text-[#38BDF8]">
                           stats.fm ({insights.platformSplit.statsfm})
                         </span>
                         <span className="text-[#A78BFA]">
                           Tunesimo ({insights.platformSplit.tunesimo})
+                        </span>
+                        <span className="text-[#60A5FA]">
+                          Spotify Stats ({insights.platformSplit.spotifyListeningStats})
                         </span>
                       </div>
                       <div className="flex h-3.5 overflow-hidden rounded-full bg-[#111226]">
@@ -497,6 +504,16 @@ export default function LeaderboardsPage() {
                           style={{
                             width: `${Math.round(
                               (insights.platformSplit.tunesimo / totalPlatformCount) * 100
+                            )}%`,
+                          }}
+                        />
+                        <div
+                          className="bg-[#3B82F6] transition-all"
+                          style={{
+                            width: `${Math.round(
+                              ((insights.platformSplit.spotifyListeningStats ?? 0) /
+                                totalPlatformCount) *
+                                100
                             )}%`,
                           }}
                         />
@@ -525,7 +542,7 @@ export default function LeaderboardsPage() {
 
                 {insights.topTracksChart.length === 0 ? (
                   <p className="py-10 text-center text-sm text-slate-500">
-                    No tracks recorded in this period yet.
+                    No track play-count data recorded in this period yet. Spotify Listening Stats cards omit per-track play counts.
                   </p>
                 ) : (
                   <div className="space-y-3.5">
@@ -702,9 +719,11 @@ export default function LeaderboardsPage() {
                             <span className="font-telemetry rounded-full border border-violet-500/20 bg-[#090914]/70 px-2 py-0.5 text-[10px] text-[#CBD5E1] sm:px-2.5 sm:text-[11px]">
                               {entry.uniqueArtistsCount} artists
                             </span>
-                            <span className="font-telemetry rounded-full border border-violet-500/20 bg-[#090914]/70 px-2 py-0.5 text-[10px] text-[#CBD5E1] sm:px-2.5 sm:text-[11px]">
-                              {entry.totalStreams.toLocaleString()} tracks
-                            </span>
+                            {entry.totalStreams > 0 && (
+                              <span className="font-telemetry rounded-full border border-violet-500/20 bg-[#090914]/70 px-2 py-0.5 text-[10px] text-[#CBD5E1] sm:px-2.5 sm:text-[11px]">
+                                {entry.totalStreams.toLocaleString()} tracks
+                              </span>
+                            )}
                           </div>
                         </Link>
                       );
@@ -786,9 +805,11 @@ export default function LeaderboardsPage() {
                               <span className="font-telemetry rounded-lg border border-violet-500/20 bg-[#090914] px-2.5 py-1 text-[11px] text-[#CBD5E1]">
                                 {entry.uniqueArtistsCount} artists
                               </span>
-                              <span className="font-telemetry rounded-lg border border-violet-500/20 bg-[#090914] px-2.5 py-1 text-[11px] text-[#CBD5E1]">
-                                {entry.totalStreams.toLocaleString()} tracks
-                              </span>
+                              {entry.totalStreams > 0 && (
+                                <span className="font-telemetry rounded-lg border border-violet-500/20 bg-[#090914] px-2.5 py-1 text-[11px] text-[#CBD5E1]">
+                                  {entry.totalStreams.toLocaleString()} tracks
+                                </span>
+                              )}
                             </div>
                             <div>
                               <span className="font-telemetry block text-xs font-black text-[#38BDF8] sm:text-sm">

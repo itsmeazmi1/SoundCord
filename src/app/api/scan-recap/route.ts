@@ -58,7 +58,11 @@ async function normalizeAndResolveScan(raw: {
   artistsPlayed?: number;
   tracksPlayed?: number;
 }): Promise<ScannedRecapResult> {
-  const platform = /tunesimo/i.test(raw.platform || "") ? "tunesimo" : "stats.fm";
+  const platform = /tunesimo/i.test(raw.platform || "")
+    ? "tunesimo"
+    : /spotify_listening_stats|spotify/i.test(raw.platform || "")
+      ? "spotify_listening_stats"
+      : "stats.fm";
   const rawTf = raw.timeframe || "";
   const timeframe = /month/i.test(rawTf)
     ? "monthly"
@@ -229,16 +233,16 @@ export async function POST(req: NextRequest) {
     const base64Data = Buffer.from(await file.arrayBuffer()).toString("base64");
     const mimeType = file.type === "image/jpg" ? "image/jpeg" : file.type;
 
-    const prompt = `You are analyzing a music listening recap screenshot from Tunesimo or stats.fm.
-Read BOTH the text overlays AND the album cover artwork carefully (use album art text/visuals when titles or artist names are truncated with "...").
+    const prompt = `You are analyzing a music listening recap screenshot from Tunesimo, stats.fm, or Spotify Listening Stats (weekly card).
+Read BOTH the text overlays AND any album cover / artist artwork carefully (use cover art visuals when titles or artist names are truncated with "...").
 
-Return ONLY valid JSON matching this schema (omit or set null for fields not visible, EXCEPT topGenre and genres which should be inferred from the detected artists/tracks if not printed on the card):
+Return ONLY valid JSON matching this schema (omit or set null for fields not visible — Spotify Listening Stats weekly cards usually have no play counts, so set playCount/tracksPlayed to null when absent, EXCEPT topGenre and genres which should be inferred from the detected artists/tracks if not printed on the card):
 {
-  "platform": "tunesimo" | "stats.fm",
-  "timeframe": "weekly" | "monthly" | null (ONLY set if explicitly written as weekly/7 days or monthly/4 weeks/30 days; return null if only a month name like "november 2026" is shown),
-  "dateLabel": "exact date or month label visible on card, e.g. November 2026 or Dec 2 - Dec 8, 2026",
+  "platform": "tunesimo" | "stats.fm" | "spotify_listening_stats",
+  "timeframe": "weekly" | "monthly" | null (ONLY set if explicitly written as weekly/7 days/Spotify Listening Stats week or monthly/4 weeks/30 days; return null if only a month name like "november 2026" is shown),
+  "dateLabel": "exact date or month label visible on card, e.g. November 2026 or Dec 7 - Dec 13, 2026",
   "monthYear": "YYYY-MM",
-  "topArtists": [{ "rank": 1, "name": "Artist Name" }, ...],
+  "topArtists": [{ "rank": 1, "name": "Artist Name" }, ... (up to 5 ranked artists)],
   "topTracks": [
     {
       "rawTitle": "exact visible title text (preserve '...' if truncated, or full title if readable on cover art)",

@@ -1,12 +1,13 @@
 import type { NameFontId } from "./nameStyle";
 
-export type Platform = "tunesimo" | "stats.fm";
+export type Platform = "tunesimo" | "stats.fm" | "spotify_listening_stats";
 export type Timeframe = "weekly" | "monthly";
 
 export interface TopArtistEntry {
   name: string;
   minutes?: number;
   streams?: number;
+  imageUrl?: string;
 }
 
 export interface TopTrackEntry {
@@ -181,7 +182,11 @@ export interface ServerInsightsDTO {
   topArtistsChart: ServerArtistRank[];
   topTracksChart: ServerTrackRank[];
   dominantGenres: { name: string; count: number; percentage: number }[];
-  platformSplit: { tunesimo: number; statsfm: number };
+  platformSplit: {
+    tunesimo: number;
+    statsfm: number;
+    spotifyListeningStats: number;
+  };
   leaderboard: LeaderboardEntry[];
   availableMonths: string[];
 }

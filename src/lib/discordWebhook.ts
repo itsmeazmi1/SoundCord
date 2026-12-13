@@ -4,7 +4,7 @@ import { formatWebhookTimeframeValue } from "./weeks";
 
 export interface WebhookRecapPayload {
   id: string;
-  platform: "tunesimo" | "stats.fm";
+  platform: "tunesimo" | "stats.fm" | "spotify_listening_stats";
   timeframe: "weekly" | "monthly";
   periodLabel: string;
   monthYear?: string;
@@ -69,9 +69,14 @@ export async function sendRecapDiscordWebhook(
     const recapLink = `${siteBase}/?recap=${encodeURIComponent(recap.id)}`;
 
     const isTunesimo = recap.platform === "tunesimo";
-    const platformLabel = isTunesimo ? "Tunesimo" : "stats.fm";
+    const isSpotifyWeekly = recap.platform === "spotify_listening_stats";
+    const platformLabel = isTunesimo
+      ? "Tunesimo"
+      : isSpotifyWeekly
+        ? "Spotify Listening Stats"
+        : "stats.fm";
     const timeframeLabel = recap.timeframe === "monthly" ? "Monthly" : "Weekly";
-    const embedColor = isTunesimo ? 0xec4899 : 0x1db954;
+    const embedColor = isTunesimo ? 0x8b5cf6 : isSpotifyWeekly ? 0x1db954 : 0x3b82f6;
 
     const isSnowflake = /^\d{15,22}$/.test(recap.uploader.discordId);
     const content = isSnowflake
@@ -125,7 +130,9 @@ export async function sendRecapDiscordWebhook(
         { name: "Top Track", value: recap.topTrack, inline: true },
         {
           name: "Listening Stats",
-          value: `${recap.totalMinutes.toLocaleString()} mins • ${recap.totalStreams.toLocaleString()} streams`,
+          value: isSpotifyWeekly
+            ? `${recap.totalMinutes.toLocaleString()} mins`
+            : `${recap.totalMinutes.toLocaleString()} mins • ${recap.totalStreams.toLocaleString()} streams`,
           inline: true,
         },
       ],

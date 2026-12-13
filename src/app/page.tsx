@@ -56,7 +56,9 @@ export default function ServerFeedPage() {
   const [loading, setLoading] = useState(true);
 
   const [timeframe, setTimeframe] = useState<"all" | "weekly" | "monthly">("weekly");
-  const [platform, setPlatform] = useState<"all" | "tunesimo" | "stats.fm">("all");
+  const [platform, setPlatform] = useState<
+    "all" | "tunesimo" | "stats.fm" | "spotify_listening_stats"
+  >("all");
   const [memberId, setMemberId] = useState<string>("all");
   const [monthYear, setMonthYear] = useState<string>(currentWeek.monthYear);
   const [weekNumber, setWeekNumber] = useState<string>(
@@ -581,14 +583,21 @@ export default function ServerFeedPage() {
               <select
                 value={platform}
                 onChange={(e) =>
-                  setPlatform(e.target.value as "all" | "tunesimo" | "stats.fm")
+                  setPlatform(
+                    e.target.value as
+                      | "all"
+                      | "tunesimo"
+                      | "stats.fm"
+                      | "spotify_listening_stats"
+                  )
                 }
                 aria-label="Filter by app"
                 className="w-full min-w-0 rounded-xl border border-violet-500/20 bg-[#090914]/80 px-3 py-2 text-base font-medium text-[#CBD5E1] outline-none focus:border-[#3B82F6] sm:w-auto sm:text-xs"
               >
                 <option value="all">All Apps</option>
-                <option value="stats.fm">stats.fm</option>
                 <option value="tunesimo">Tunesimo</option>
+                <option value="spotify_listening_stats">Spotify Listening Stats</option>
+                <option value="stats.fm">stats.fm</option>
               </select>
 
               <select

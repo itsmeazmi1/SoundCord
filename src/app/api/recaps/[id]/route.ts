@@ -84,9 +84,11 @@ export async function PATCH(
         platform:
           body.platform === "tunesimo"
             ? "tunesimo"
-            : body.platform === "stats.fm"
-              ? "stats.fm"
-              : existing.platform,
+            : body.platform === "spotify_listening_stats"
+              ? "spotify_listening_stats"
+              : body.platform === "stats.fm"
+                ? "stats.fm"
+                : existing.platform,
         timeframe:
           body.timeframe === "weekly"
             ? "weekly"
