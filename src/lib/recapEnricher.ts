@@ -3,13 +3,48 @@ import {
   lookupTrackArtworkUrl,
   matchTrackAgainstCandidateArtists,
   resolveTrackViaCatalog,
+  stripEllipsis,
 } from "./catalogLookup";
 import { scanRecapFromImageUrl } from "./geminiScan";
 import { prisma } from "./prisma";
 import type { RecapDTO, TopArtistEntry, TopTrackEntry } from "./types";
 
 const recentlyCheckedRecaps = new Map<string, number>();
-const RECHECK_TTL_MS = 10 * 60 * 1000;
+const RECHECK_TTL_MS = 30 * 60 * 1000;
+
+function mergePreferringFullerArtistNames(
+  scannedArtists: { name: string }[],
+  existingArtists: TopArtistEntry[],
+  isSpotifyStats: boolean,
+  nextMinutes: number
+): TopArtistEntry[] {
+  return scannedArtists.map((a, idx) => {
+    const cleanScanned = stripEllipsis(a.name).toLowerCase();
+    const existingFuller = existingArtists.find((ea) => {
+      const existingName = ea.name.trim();
+      if (!existingName || isTruncatedText(existingName)) return false;
+      return (
+        existingName.toLowerCase() === cleanScanned ||
+        (cleanScanned.length >= 4 &&
+          existingName.toLowerCase().startsWith(cleanScanned))
+      );
+    });
+    const finalName = existingFuller ? existingFuller.name.trim() : a.name.trim();
+    return {
+      name: finalName,
+      ...(isSpotifyStats
+        ? {}
+        : {
+            minutes: Math.max(
+              60,
+              Math.round(
+                (nextMinutes || 1000) * Math.max(0.08, 0.35 - idx * 0.06)
+              )
+            ),
+          }),
+    };
+  });
+}
 
 /**
  * Resolves missing track album covers and truncated (`...`) track titles via iTunes/Deezer/MusicBrainz.
@@ -157,11 +192,22 @@ export async function enrichRecapsWithCatalog(
             ).length
           : 0;
       const needsSpotifyReverify = repeatedTopArtistCount >= 2;
+      const missingTunesimoFields =
+        recap.platform === "tunesimo" &&
+        (recap.totalStreams <= 0 ||
+          recap.topArtists.length < 3 ||
+          recap.topTracks.length < 3 ||
+          recap.topTracks.some(
+            (t) => typeof t.streams !== "number" || t.streams <= 0
+          ));
+      const missingSpotifyFields =
+        isSpotifyStats &&
+        (recap.topArtists.length < 5 || recap.topTracks.length < 5);
+
       const needsImageBackfill =
         Boolean(recap.imageUrl) &&
         Boolean(process.env.GEMINI_API_KEY?.trim()) &&
-        (recap.totalMinutes <= 0 ||
-          (recap.platform === "tunesimo" && recap.totalStreams <= 0));
+        (recap.totalMinutes <= 0 || missingTunesimoFields || missingSpotifyFields);
 
       const needsTrackWork =
         needsImageBackfill ||
@@ -208,47 +254,92 @@ export async function enrichRecapsWithCatalog(
                 ? sr.tracksPlayed
                 : recap.totalStreams;
             const nextTopArtists: TopArtistEntry[] =
-              sr.topArtists.length > recap.topArtists.length
-                ? sr.topArtists.map((a, idx) => ({
-                    name: a.name,
-                    ...(isSpotifyStats
-                      ? {}
-                      : {
-                          minutes: Math.max(
-                            60,
-                            Math.round(
-                              (nextMinutes || 1000) * Math.max(0.08, 0.35 - idx * 0.06)
-                            )
-                          ),
-                        }),
-                  }))
+              sr.topArtists.length > recap.topArtists.length ||
+              (sr.topArtists.length >= recap.topArtists.length &&
+                recap.topArtists.some((a) => isTruncatedText(a.name)) &&
+                sr.topArtists.some((a) => !isTruncatedText(a.name)))
+                ? mergePreferringFullerArtistNames(
+                    sr.topArtists,
+                    recap.topArtists,
+                    isSpotifyStats,
+                    nextMinutes
+                  )
                 : recap.topArtists;
-            const nextTopTracks: TopTrackEntry[] =
-              sr.topTracks.length > recap.topTracks.length
-                ? sr.topTracks.map((t) => ({
-                    title: t.resolvedTitle,
-                    artist: isSpotifyStats
-                      ? t.resolvedArtist || ""
-                      : t.resolvedArtist || sr.topArtists[0]?.name || recap.topArtist,
-                    ...(!isSpotifyStats && typeof t.playCount === "number" && t.playCount > 0
-                      ? { streams: t.playCount }
-                      : {}),
-                    ...(t.artworkUrl || t.matches[0]?.artworkUrl
-                      ? { artworkUrl: t.artworkUrl || t.matches[0]?.artworkUrl }
-                      : {}),
-                  }))
-                : recap.topTracks;
+
+            const scannedAsTracks: TopTrackEntry[] = sr.topTracks.map((t) => ({
+              title: t.resolvedTitle,
+              artist: isSpotifyStats
+                ? t.resolvedArtist || ""
+                : t.resolvedArtist || sr.topArtists[0]?.name || recap.topArtist,
+              ...(!isSpotifyStats &&
+              typeof t.playCount === "number" &&
+              t.playCount > 0
+                ? { streams: t.playCount }
+                : {}),
+              ...(t.artworkUrl || t.matches[0]?.artworkUrl
+                ? { artworkUrl: t.artworkUrl || t.matches[0]?.artworkUrl }
+                : {}),
+            }));
+
+            let nextTopTracks: TopTrackEntry[] = recap.topTracks;
+            if (scannedAsTracks.length > recap.topTracks.length) {
+              nextTopTracks = scannedAsTracks;
+            } else if (
+              recap.platform === "tunesimo" &&
+              recap.topTracks.some(
+                (t) => typeof t.streams !== "number" || t.streams <= 0
+              )
+            ) {
+              nextTopTracks = recap.topTracks.map((t, idx) => {
+                if (typeof t.streams === "number" && t.streams > 0) return t;
+                const matchByTitle = scannedAsTracks.find(
+                  (st) =>
+                    st.title.trim().toLowerCase() === t.title.trim().toLowerCase()
+                );
+                const fallbackAtIdx = scannedAsTracks[idx];
+                const resolvedStreams =
+                  matchByTitle?.streams ?? fallbackAtIdx?.streams;
+                const resolvedArtwork =
+                  t.artworkUrl ||
+                  matchByTitle?.artworkUrl ||
+                  fallbackAtIdx?.artworkUrl;
+                return {
+                  ...t,
+                  ...(typeof resolvedStreams === "number" && resolvedStreams > 0
+                    ? { streams: resolvedStreams }
+                    : {}),
+                  ...(resolvedArtwork ? { artworkUrl: resolvedArtwork } : {}),
+                };
+              });
+            }
+
             const nextGenres =
               recap.genres.length <= 1 && (sr.genres?.length ?? 0) > 1
                 ? sr.genres!
                 : recap.genres;
-            const nextTopGenre = recap.topGenre || sr.topGenre || nextGenres[0] || "Pop";
+            const nextTopGenre =
+              recap.topGenre || sr.topGenre || nextGenres[0] || "Pop";
+            const nextTopArtist =
+              sr.topArtists.length > recap.topArtists.length
+                ? nextTopArtists[0]?.name || recap.topArtist
+                : recap.topArtist || nextTopArtists[0]?.name || "";
+            const nextTopTrack =
+              sr.topTracks.length > recap.topTracks.length
+                ? nextTopTracks[0]?.title || recap.topTrack
+                : recap.topTrack || nextTopTracks[0]?.title || "";
+
+            const artistsChanged =
+              JSON.stringify(nextTopArtists) !== JSON.stringify(recap.topArtists);
+            const tracksChanged =
+              JSON.stringify(nextTopTracks) !== JSON.stringify(recap.topTracks);
 
             if (
               nextMinutes !== recap.totalMinutes ||
               nextStreams !== recap.totalStreams ||
-              nextTopArtists.length !== recap.topArtists.length ||
-              nextTopTracks.length !== recap.topTracks.length
+              artistsChanged ||
+              tracksChanged ||
+              nextTopArtist !== recap.topArtist ||
+              nextTopTrack !== recap.topTrack
             ) {
               healedFromImage = true;
               workingRecap = {
@@ -257,8 +348,8 @@ export async function enrichRecapsWithCatalog(
                 totalStreams: nextStreams,
                 topArtists: nextTopArtists,
                 topTracks: nextTopTracks,
-                topArtist: nextTopArtists[0]?.name || recap.topArtist,
-                topTrack: nextTopTracks[0]?.title || recap.topTrack,
+                topArtist: nextTopArtist,
+                topTrack: nextTopTrack,
                 topGenre: nextTopGenre,
                 genres: nextGenres,
               };
