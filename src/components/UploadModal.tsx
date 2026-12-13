@@ -688,16 +688,16 @@ export function UploadRecapForm({
             }}
             className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition ${
               weeklySource === "tunesimo"
-                ? "border-[#8B5CF6] bg-gradient-to-br from-[#8B5CF6]/20 to-[#3B82F6]/10 shadow-[0_0_20px_rgba(139,92,246,0.28)]"
-                : "border-white/10 bg-[#090914]/75 hover:border-violet-400/35"
+                ? "border-pink-400 bg-gradient-to-br from-[#EC4899]/25 to-rose-500/10 shadow-[0_0_20px_rgba(236,72,153,0.28)]"
+                : "border-white/10 bg-[#090914]/75 hover:border-pink-400/35"
             }`}
           >
             <div className="flex w-full items-center justify-between gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#F8FAFC]">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-pink-200">
                 Tunesimo Weekly
               </span>
               {weeklySource === "tunesimo" && (
-                <span className="rounded-full bg-[#8B5CF6]/30 px-2 py-0.5 text-[10px] font-bold text-[#A5B4FC]">
+                <span className="rounded-full bg-pink-500/30 px-2 py-0.5 text-[10px] font-bold text-pink-200">
                   Selected
                 </span>
               )}
@@ -715,16 +715,16 @@ export function UploadRecapForm({
             }}
             className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition ${
               weeklySource === "spotify_listening_stats"
-                ? "border-[#3B82F6] bg-gradient-to-br from-[#8B5CF6]/20 to-[#3B82F6]/20 shadow-[0_0_20px_rgba(59,130,246,0.3)]"
-                : "border-white/10 bg-[#090914]/75 hover:border-blue-400/35"
+                ? "border-[#1ED760] bg-gradient-to-br from-[#1DB954]/25 to-emerald-500/10 shadow-[0_0_20px_rgba(29,185,84,0.28)]"
+                : "border-white/10 bg-[#090914]/75 hover:border-[#1DB954]/40"
             }`}
           >
             <div className="flex w-full items-center justify-between gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#F8FAFC]">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-[#4ADE80]">
                 Spotify Listening Stats
               </span>
               {weeklySource === "spotify_listening_stats" && (
-                <span className="rounded-full bg-[#3B82F6]/30 px-2 py-0.5 text-[10px] font-bold text-[#38BDF8]">
+                <span className="rounded-full bg-[#1DB954]/30 px-2 py-0.5 text-[10px] font-bold text-[#4ADE80]">
                   Selected
                 </span>
               )}

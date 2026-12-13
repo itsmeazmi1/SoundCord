@@ -621,7 +621,7 @@ export default function ServerFeedPage() {
 
         {/* Feed Bento Grid */}
         {loading ? (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 xl:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <div
                 key={n}
@@ -670,7 +670,7 @@ export default function ServerFeedPage() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 xl:grid-cols-3">
             {recaps.map((recap) => (
               <RecapCard
                 key={recap.id}

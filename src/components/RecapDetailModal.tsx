@@ -96,10 +96,10 @@ export function RecapDetailModal({
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-extrabold uppercase tracking-wider ${
                     isSpotifyStats
-                      ? "bg-gradient-to-r from-[#8B5CF6]/25 to-[#3B82F6]/25 text-[#E0E7FF]"
+                      ? "bg-[#1DB954]/25 text-[#4ADE80] ring-1 ring-[#1ED760]/45"
                       : recap.platform === "tunesimo"
-                        ? "bg-pink-500/20 text-pink-300"
-                        : "bg-spotify/20 text-spotify-bright"
+                        ? "bg-pink-500/25 text-pink-200 ring-1 ring-pink-400/45"
+                        : "bg-sky-500/20 text-[#38BDF8] ring-1 ring-sky-400/45"
                   }`}
                 >
                   {platformLabel}

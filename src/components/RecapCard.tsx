@@ -70,7 +70,65 @@ export function RecapCard({
     isSpotifyStats || showAllTracks
       ? recap.topTracks
       : recap.topTracks.slice(0, 3);
-  const platformLabel = isSpotifyStats ? "Spotify Stats" : recap.platform;
+  const visibleArtists = isSpotifyStats
+    ? recap.topArtists.slice(0, 5)
+    : recap.topArtists.slice(0, 3);
+  const platformLabel = isSpotifyStats
+    ? "Spotify Stats"
+    : isTunesimo
+      ? "Tunesimo"
+      : recap.platform;
+
+  const theme = isSpotifyStats
+    ? {
+        card: "border-[#1DB954]/40 bg-gradient-to-br from-[#1DB954]/[0.24] via-[#0c291b]/[0.94] to-[#07140e] hover:border-[#1ED760]/70 hover:shadow-[0_14px_36px_rgba(29,185,84,0.22)]",
+        divider: "border-[#1DB954]/20",
+        badge: "bg-[#1DB954]/25 text-[#4ADE80] ring-1 ring-[#1ED760]/50",
+        dot: "bg-[#1ED760]",
+        panel: "border-[#1DB954]/25 bg-[#06170f]/80",
+        fallback: "from-[#1DB954]/25 via-[#0c291b] to-[#07140e]",
+        fade: "from-[#0c291b]",
+        accentText: "text-[#4ADE80]",
+        accentSoft: "text-[#86EFAC]/80",
+        icon: "text-[#1ED760]",
+        chip: "border-[#1DB954]/25 bg-[#0c291b]/75 text-[#ECFDF5]",
+        rolePill: "bg-[#1DB954]/20 text-[#86EFAC]",
+        ringHover: "group-hover:ring-[#1ED760]",
+        reactActive: "border-[#1ED760] bg-[#1DB954]/30 text-white shadow-[0_0_12px_rgba(29,185,84,0.35)]",
+      }
+    : isTunesimo
+      ? {
+          card: "border-pink-400/40 bg-gradient-to-br from-[#EC4899]/[0.26] via-[#2b1024]/[0.94] to-[#160815] hover:border-pink-400/70 hover:shadow-[0_14px_36px_rgba(236,72,153,0.22)]",
+          divider: "border-pink-500/20",
+          badge: "bg-pink-500/25 text-pink-200 ring-1 ring-pink-400/55",
+          dot: "bg-pink-400",
+          panel: "border-pink-500/25 bg-[#190917]/80",
+          fallback: "from-pink-500/25 via-[#2b1024] to-[#160815]",
+          fade: "from-[#2b1024]",
+          accentText: "text-pink-300",
+          accentSoft: "text-pink-200/75",
+          icon: "text-pink-400",
+          chip: "border-pink-400/25 bg-[#2b1024]/75 text-pink-50",
+          rolePill: "bg-pink-500/20 text-pink-200",
+          ringHover: "group-hover:ring-pink-400",
+          reactActive: "border-pink-400 bg-pink-500/30 text-white shadow-[0_0_12px_rgba(236,72,153,0.35)]",
+        }
+      : {
+          card: "border-sky-400/40 bg-gradient-to-br from-[#38BDF8]/[0.22] via-[#0e1f3a]/[0.94] to-[#071022] hover:border-sky-400/70 hover:shadow-[0_14px_36px_rgba(56,189,248,0.22)]",
+          divider: "border-sky-500/20",
+          badge: "bg-sky-500/25 text-[#7DD3FC] ring-1 ring-sky-400/55",
+          dot: "bg-[#38BDF8]",
+          panel: "border-sky-500/25 bg-[#071224]/80",
+          fallback: "from-sky-500/25 via-[#0e1f3a] to-[#071022]",
+          fade: "from-[#0e1f3a]",
+          accentText: "text-[#38BDF8]",
+          accentSoft: "text-sky-200/75",
+          icon: "text-[#38BDF8]",
+          chip: "border-sky-400/25 bg-[#0e1f3a]/75 text-sky-50",
+          rolePill: "bg-sky-500/20 text-sky-200",
+          ringHover: "group-hover:ring-[#38BDF8]",
+          reactActive: "border-[#38BDF8] bg-sky-500/30 text-white shadow-[0_0_12px_rgba(56,189,248,0.35)]",
+        };
 
   const handleCommentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,9 +148,11 @@ export function RecapCard({
   };
 
   return (
-    <article className="glass-card-hover group flex flex-col overflow-hidden rounded-2xl">
+    <article
+      className={`group flex flex-col overflow-hidden rounded-2xl border backdrop-blur-md shadow-xl transition-all duration-300 hover:-translate-y-0.5 ${theme.card}`}
+    >
       {/* Card Header: Member + Platform/Timeframe Pills + Owner Controls */}
-      <div className="flex items-center justify-between gap-3 border-b border-violet-500/[0.14] px-5 py-3.5">
+      <div className={`flex items-center justify-between gap-3 border-b px-5 py-3.5 ${theme.divider}`}>
         <Link
           href={`/profile/${recap.member.discordId || recap.member.id}`}
           className="flex min-w-0 items-center gap-3"
@@ -100,7 +160,7 @@ export function RecapCard({
           <img
             src={recap.member.avatarUrl}
             alt={recap.member.displayName}
-            className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-violet-400/35 transition group-hover:ring-[#38BDF8]"
+            className={`h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/20 transition ${theme.ringHover}`}
           />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
@@ -111,11 +171,11 @@ export function RecapCard({
                 nameGradientEnd={recap.member.nameGradientEnd}
                 className="truncate text-sm group-hover:underline"
               />
-              <span className="rounded-md bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#A5B4FC]">
+              <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${theme.rolePill}`}>
                 {recap.member.roleLabel}
               </span>
             </div>
-            <p className="font-telemetry truncate text-[11px] text-[#A5B4FC]/80">
+            <p className={`font-telemetry truncate text-[11px] ${theme.accentSoft}`}>
               @{recap.member.username} • {compactPeriod}
             </p>
           </div>
@@ -124,14 +184,9 @@ export function RecapCard({
         <div className="flex shrink-0 items-center gap-2">
           <div className="flex flex-col items-end gap-1">
             <span
-              className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
-                isSpotifyStats
-                  ? "bg-gradient-to-r from-[#8B5CF6]/25 to-[#3B82F6]/25 text-[#E0E7FF] ring-1 ring-[#38BDF8]/40"
-                  : isTunesimo
-                    ? "bg-violet-500/20 text-violet-200 ring-1 ring-violet-400/40"
-                    : "bg-sky-500/15 text-[#38BDF8] ring-1 ring-sky-400/40"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${theme.badge}`}
             >
+              <span className={`h-1.5 w-1.5 rounded-full ${theme.dot}`} />
               {platformLabel}
             </span>
           </div>
@@ -201,10 +256,14 @@ export function RecapCard({
               alt={`${recap.member.displayName}'s ${recap.platform} recap`}
               className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111226] via-transparent to-transparent opacity-80" />
+            <div
+              className={`pointer-events-none absolute inset-0 bg-gradient-to-t ${theme.fade} via-transparent to-transparent opacity-85`}
+            />
           </div>
         ) : (
-          <div className="relative flex aspect-[580/320] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#171936] via-[#111226] to-[#0c1428] p-6">
+          <div
+            className={`relative flex aspect-[580/320] flex-col justify-between overflow-hidden bg-gradient-to-br p-6 ${theme.fallback}`}
+          >
             <MusicWatermark variant="note" className="absolute -bottom-3 -right-2 h-24 w-24" />
             <div className="flex items-center justify-between">
               <span className="font-telemetry text-[11px] font-bold uppercase tracking-widest text-[#A5B4FC]">
@@ -244,143 +303,139 @@ export function RecapCard({
       </div>
 
       {/* Structured Stat Strip */}
-      <div className="flex flex-1 flex-col justify-between p-6">
-        <div>
-          <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-violet-500/[0.16] bg-[#090914]/70 p-3 text-xs">
-            <div className="min-w-0">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#A5B4FC]/70">
-                Top Artist
-              </span>
-              <span className="block truncate font-bold text-[#F8FAFC]">
-                {recap.topArtist}
-              </span>
-            </div>
-            <div className="min-w-0">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#A5B4FC]/70">
-                Top Track
-              </span>
-              <span className="block truncate font-semibold text-[#CBD5E1]">
-                {recap.topTrack}
-              </span>
-            </div>
-            <div className="min-w-0 text-right">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#A5B4FC]/70">
-                Genre
-              </span>
-              <span className="block truncate font-semibold text-[#38BDF8]">
-                {recap.topGenre}
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-center justify-between text-xs text-[#CBD5E1]">
-            <span className="font-telemetry inline-flex items-center gap-1.5 font-semibold text-[#38BDF8]">
-              <Clock className="h-3.5 w-3.5 text-[#8B5CF6]" />
-              {recap.totalMinutes.toLocaleString()} MIN
+      <div className="space-y-3 p-5">
+        <div className={`grid grid-cols-3 gap-2.5 rounded-xl border p-3 text-xs ${theme.panel}`}>
+          <div className="min-w-0">
+            <span className={`block text-[10px] font-semibold uppercase tracking-wider ${theme.accentSoft}`}>
+              Top Artist
             </span>
-            {!isSpotifyStats && recap.totalStreams > 0 ? (
-              <span className="font-telemetry inline-flex items-center gap-1.5 text-[#A5B4FC]">
-                <Headphones className="h-3.5 w-3.5 text-[#3B82F6]" />
-                {recap.totalStreams.toLocaleString()}x STREAMS
-              </span>
-            ) : isSpotifyStats ? (
-              <span className="font-telemetry text-[10px] uppercase tracking-wider text-[#A5B4FC]/80">
-                Top {recap.topArtists.length} Artists • Top {recap.topTracks.length} Tracks
-              </span>
-            ) : null}
+            <span className="block truncate font-bold text-[#F8FAFC]">
+              {recap.topArtist}
+            </span>
           </div>
+          <div className="min-w-0">
+            <span className={`block text-[10px] font-semibold uppercase tracking-wider ${theme.accentSoft}`}>
+              Top Track
+            </span>
+            <span className="block truncate font-semibold text-[#CBD5E1]">
+              {recap.topTrack}
+            </span>
+          </div>
+          <div className="min-w-0 text-right">
+            <span className={`block text-[10px] font-semibold uppercase tracking-wider ${theme.accentSoft}`}>
+              Genre
+            </span>
+            <span className={`block truncate font-semibold ${theme.accentText}`}>
+              {recap.topGenre}
+            </span>
+          </div>
+        </div>
 
-          {isSpotifyStats && recap.topArtists.length > 0 && (
-            <div className="mt-3 space-y-1 rounded-xl border border-violet-500/[0.12] bg-[#090914]/55 p-2.5">
-              <p className="pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A5B4FC]/80">
-                Top Artists
-              </p>
-              {recap.topArtists.slice(0, 5).map((artist, idx) => (
-                <div
+        <div className="flex items-center justify-between text-xs text-[#CBD5E1]">
+          <span className={`font-telemetry inline-flex items-center gap-1.5 font-semibold ${theme.accentText}`}>
+            <Clock className={`h-3.5 w-3.5 ${theme.icon}`} />
+            {recap.totalMinutes.toLocaleString()} MIN
+          </span>
+          {!isSpotifyStats && recap.totalStreams > 0 ? (
+            <span className={`font-telemetry inline-flex items-center gap-1.5 ${theme.accentSoft}`}>
+              <Headphones className={`h-3.5 w-3.5 ${theme.icon}`} />
+              {recap.totalStreams.toLocaleString()}x STREAMS
+            </span>
+          ) : isSpotifyStats ? (
+            <span className={`font-telemetry text-[10px] uppercase tracking-wider ${theme.accentSoft}`}>
+              Top {recap.topArtists.length} Artists • Top {recap.topTracks.length} Tracks
+            </span>
+          ) : null}
+        </div>
+
+        {visibleArtists.length > 0 && (
+          <div className={`rounded-xl border p-2.5 ${theme.panel}`}>
+            <p className={`pb-1.5 text-[10px] font-bold uppercase tracking-wider ${theme.accentText}`}>
+              Top Artists
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {visibleArtists.map((artist, idx) => (
+                <span
                   key={`${artist.name}-${idx}`}
-                  className="flex items-center gap-2 text-[11px]"
+                  className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium ${theme.chip}`}
                 >
-                  <span className="font-telemetry w-4 shrink-0 text-[#A5B4FC]/60">
-                    {idx + 1}.
+                  <span className={`font-telemetry shrink-0 text-[10px] ${theme.accentText}`}>
+                    #{idx + 1}
                   </span>
                   {artist.imageUrl ? (
                     <img
                       src={artist.imageUrl}
                       alt={artist.name}
-                      className="h-4 w-4 shrink-0 rounded-full object-cover ring-1 ring-violet-400/25"
+                      className="h-3.5 w-3.5 shrink-0 rounded-full object-cover ring-1 ring-white/20"
                     />
                   ) : null}
-                  <span className="min-w-0 truncate font-medium text-[#F8FAFC]">
-                    {artist.name}
-                  </span>
-                </div>
+                  <span className="truncate">{artist.name}</span>
+                </span>
               ))}
             </div>
-          )}
+          </div>
+        )}
 
-          {recap.topTracks.length > 0 && (
-            <div className="mt-3 space-y-1 rounded-xl border border-violet-500/[0.12] bg-[#090914]/55 p-2.5">
-              {isSpotifyStats && (
-                <p className="pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[#38BDF8]/80">
-                  Top Tracks
-                </p>
-              )}
-              {visibleTracks.map((t, idx) => (
-                <div
-                  key={`${t.title}-${idx}`}
-                  className="flex items-center justify-between gap-2 text-[11px]"
-                >
-                  <span className="flex min-w-0 items-center gap-1.5 text-[#F8FAFC]">
-                    <span className="font-telemetry shrink-0 text-[#A5B4FC]/60">
-                      {idx + 1}.
-                    </span>
-                    {isSpotifyStats && t.artworkUrl ? (
-                      <img
-                        src={t.artworkUrl}
-                        alt={t.title}
-                        className="h-4 w-4 shrink-0 rounded object-cover ring-1 ring-violet-400/25"
-                      />
-                    ) : null}
-                    <span className="truncate">
-                      {t.title}
-                      {t.artist ? (
-                        <span className="text-[#CBD5E1]/60"> • {t.artist}</span>
-                      ) : null}
-                    </span>
-                  </span>
-                  {!isSpotifyStats && typeof t.streams === "number" && t.streams > 0 ? (
-                    <span className="font-telemetry shrink-0 text-[#38BDF8]">
-                      {t.streams.toLocaleString()} {t.streams === 1 ? "time" : "times"}
-                    </span>
-                  ) : null}
-                </div>
-              ))}
-              {!isSpotifyStats && recap.topTracks.length > 3 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllTracks((prev) => !prev)}
-                  className="inline-flex items-center gap-1 pt-0.5 text-[11px] font-semibold text-[#A5B4FC] transition hover:text-[#38BDF8]"
-                >
-                  <Music2 className="h-3 w-3" />
-                  {showAllTracks
-                    ? "Show top 3 tracks"
-                    : `+ Show all ${recap.topTracks.length} tracks`}
-                </button>
-              )}
-            </div>
-          )}
-
-          {recap.caption && (
-            <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-[#CBD5E1]">
-              {recap.caption}
+        {recap.topTracks.length > 0 && (
+          <div className={`space-y-1 rounded-xl border p-2.5 ${theme.panel}`}>
+            <p className={`pb-0.5 text-[10px] font-bold uppercase tracking-wider ${theme.accentText}`}>
+              Top Tracks
             </p>
-          )}
-        </div>
+            {visibleTracks.map((t, idx) => (
+              <div
+                key={`${t.title}-${idx}`}
+                className="flex items-center justify-between gap-2 text-[11px]"
+              >
+                <span className="flex min-w-0 items-center gap-1.5 text-[#F8FAFC]">
+                  <span className={`font-telemetry shrink-0 ${theme.accentSoft}`}>
+                    {idx + 1}.
+                  </span>
+                  {isSpotifyStats && t.artworkUrl ? (
+                    <img
+                      src={t.artworkUrl}
+                      alt={t.title}
+                      className="h-4 w-4 shrink-0 rounded object-cover ring-1 ring-white/20"
+                    />
+                  ) : null}
+                  <span className="truncate">
+                    {t.title}
+                    {t.artist ? (
+                      <span className="text-[#CBD5E1]/65"> • {t.artist}</span>
+                    ) : null}
+                  </span>
+                </span>
+                {!isSpotifyStats && typeof t.streams === "number" && t.streams > 0 ? (
+                  <span className={`font-telemetry shrink-0 ${theme.accentText}`}>
+                    {t.streams.toLocaleString()} {t.streams === 1 ? "time" : "times"}
+                  </span>
+                ) : null}
+              </div>
+            ))}
+            {!isSpotifyStats && recap.topTracks.length > 3 && (
+              <button
+                type="button"
+                onClick={() => setShowAllTracks((prev) => !prev)}
+                className={`inline-flex items-center gap-1 pt-0.5 text-[11px] font-semibold transition hover:text-white ${theme.accentText}`}
+              >
+                <Music2 className="h-3 w-3" />
+                {showAllTracks
+                  ? "Show top 3 tracks"
+                  : `+ Show all ${recap.topTracks.length} tracks`}
+              </button>
+            )}
+          </div>
+        )}
+
+        {recap.caption && (
+          <p className="line-clamp-2 text-xs leading-relaxed text-[#CBD5E1]">
+            {recap.caption}
+          </p>
+        )}
 
         {/* Reactions & Comments Footer */}
         <div
           data-tour-step="5"
-          className="mt-4 space-y-3 border-t border-violet-500/[0.14] pt-3.5"
+          className={`space-y-3 border-t pt-3.5 ${theme.divider}`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -397,8 +452,8 @@ export function RecapCard({
                   }}
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
                     rx.reactedByMe
-                      ? "border-violet-400 bg-violet-500/25 text-white shadow-glowGreen"
-                      : "border-violet-500/20 bg-[#090914]/60 text-[#CBD5E1] hover:border-violet-400/45 hover:bg-violet-500/15"
+                      ? theme.reactActive
+                      : "border-white/15 bg-black/25 text-[#CBD5E1] hover:border-white/35 hover:bg-white/10"
                   }`}
                 >
                   <span>{rx.emoji}</span>

@@ -483,10 +483,10 @@ export default function LeaderboardsPage() {
                         <span className="text-[#38BDF8]">
                           stats.fm ({insights.platformSplit.statsfm})
                         </span>
-                        <span className="text-[#A78BFA]">
+                        <span className="text-pink-300">
                           Tunesimo ({insights.platformSplit.tunesimo})
                         </span>
-                        <span className="text-[#60A5FA]">
+                        <span className="text-[#4ADE80]">
                           Spotify Stats ({insights.platformSplit.spotifyListeningStats})
                         </span>
                       </div>
@@ -500,7 +500,7 @@ export default function LeaderboardsPage() {
                           }}
                         />
                         <div
-                          className="bg-[#8B5CF6] transition-all"
+                          className="bg-[#EC4899] transition-all"
                           style={{
                             width: `${Math.round(
                               (insights.platformSplit.tunesimo / totalPlatformCount) * 100
@@ -508,7 +508,7 @@ export default function LeaderboardsPage() {
                           }}
                         />
                         <div
-                          className="bg-[#3B82F6] transition-all"
+                          className="bg-[#1DB954] transition-all"
                           style={{
                             width: `${Math.round(
                               ((insights.platformSplit.spotifyListeningStats ?? 0) /
