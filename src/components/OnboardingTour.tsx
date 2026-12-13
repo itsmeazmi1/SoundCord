@@ -144,24 +144,26 @@ export function OnboardingTour({
       aria-modal="true"
       aria-label="Interactive RecapPium Walkthrough"
     >
-      {/* Dimmed backdrop — click anywhere outside to skip */}
+      {/* Clickable dim scrim — transparent when spotlight cutout handles the dim without blurring the target */}
       <div
-        className="fixed inset-0 bg-black/75 backdrop-blur-[2px] transition-opacity"
+        className={`fixed inset-0 transition-opacity ${
+          rect ? "bg-transparent" : "bg-black/55"
+        }`}
         onClick={onClose}
       />
 
-      {/* Glowing Spotlight Frame */}
+      {/* Glowing Spotlight Frame (un-blurred cutout so highlighted target stays sharp & bright) */}
       {rect && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-50 rounded-2xl border-2 border-[#8B5CF6] ring-4 ring-[#38BDF8]/30 transition-all duration-300"
+          className="pointer-events-none fixed z-50 rounded-2xl border-2 border-[#8B5CF6] ring-4 ring-[#38BDF8]/35 transition-all duration-300"
           style={{
             top: rect.top,
             left: rect.left,
             width: rect.width,
             height: rect.height,
             boxShadow:
-              "0 0 0 9999px rgba(4, 5, 16, 0.72), 0 0 28px rgba(139, 92, 246, 0.75)",
+              "0 0 0 9999px rgba(4, 5, 16, 0.58), 0 0 28px rgba(139, 92, 246, 0.8)",
           }}
         />
       )}

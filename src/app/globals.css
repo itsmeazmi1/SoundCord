@@ -138,11 +138,11 @@ body {
   }
 
   .font-headline {
-    @apply font-display font-extrabold tracking-[-0.03em];
+    @apply font-display font-bold tracking-normal leading-snug;
   }
 
   .font-telemetry {
-    @apply font-mono tabular-nums tracking-tight;
+    @apply font-mono tabular-nums tracking-normal;
   }
 
   .eq-bar-1 {

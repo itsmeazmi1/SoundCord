@@ -1,15 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans, Syne } from "next/font/google";
+import { Fredoka, JetBrains_Mono, Nunito } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthContext";
 
-const syne = Syne({
+const fredoka = Fredoka({
   subsets: ["latin"],
-  weight: ["700", "800"],
+  weight: ["500", "600", "700"],
   variable: "--font-display",
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
+const nunito = Nunito({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
   variable: "--font-sans",
@@ -40,7 +40,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${syne.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark overflow-x-hidden`}
+      className={`${fredoka.variable} ${nunito.variable} ${jetbrainsMono.variable} dark overflow-x-hidden`}
     >
       <body className="min-h-screen overflow-x-hidden bg-[#090914] font-sans text-[#F8FAFC] antialiased">
         <AuthProvider>{children}</AuthProvider>
