@@ -307,7 +307,10 @@ export function UploadRecapForm({
       result.topTracks.slice(0, 5).forEach((t, i) => {
         nextTracks[i] = {
           title: t.resolvedTitle,
-          artist: t.resolvedArtist || primaryArtist || "",
+          artist:
+            effectiveSource === "spotify_listening_stats"
+              ? t.resolvedArtist || ""
+              : t.resolvedArtist || primaryArtist || "",
           artworkUrl: t.artworkUrl || t.matches[0]?.artworkUrl,
         };
       });
@@ -556,7 +559,7 @@ export function UploadRecapForm({
             .slice(0, 5)
             .map((t) => ({
               title: t.title.trim(),
-              artist: t.artist.trim() || finalTopArtist,
+              artist: t.artist.trim(),
               ...(t.artworkUrl ? { artworkUrl: t.artworkUrl } : {}),
             }))
         : scannedTracks.length > 0

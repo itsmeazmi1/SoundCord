@@ -88,7 +88,10 @@ async function normalizeAndResolveScan(raw: {
     .slice(0, 5)
     .map((t) => ({
       rawTitle: t.rawTitle.trim(),
-      rawArtist: (t.rawArtist || topArtists[0]?.name || "").trim(),
+      rawArtist:
+        platform === "spotify_listening_stats"
+          ? (t.rawArtist || "").trim()
+          : (t.rawArtist || topArtists[0]?.name || "").trim(),
       playCount:
         typeof t.playCount === "number" && t.playCount > 0
           ? Math.round(t.playCount)
@@ -96,7 +99,12 @@ async function normalizeAndResolveScan(raw: {
       truncated: t.truncated,
     }));
 
-  const resolvedTracks = await resolveScannedTracks(trackInputs);
+  const resolvedTracks = await resolveScannedTracks(
+    trackInputs,
+    platform === "spotify_listening_stats"
+      ? topArtists.map((a) => a.name)
+      : undefined
+  );
   const initialGenres = mergeUniqueGenres(
     [raw.topGenre, ...(raw.genres ?? [])],
     5
@@ -246,7 +254,7 @@ Return ONLY valid JSON matching this schema (omit or set null for fields not vis
   "topTracks": [
     {
       "rawTitle": "exact visible title text (preserve '...' if truncated, or full title if readable on cover art)",
-      "rawArtist": "exact visible artist text",
+      "rawArtist": "exact visible artist text shown next to this song — IMPORTANT: on Spotify Listening Stats cards where Top songs have no artist text beside each song, return \"\" (empty string) unless unmistakably pictured next to that specific song; never copy Top Artists #1 onto every song",
       "playCount": integer or null,
       "truncated": true if the title or artist ends in '...' or is cut off
     }

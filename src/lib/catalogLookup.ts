@@ -201,8 +201,82 @@ function scoreMatch(
   return score;
 }
 
+export async function matchTrackAgainstCandidateArtists(
+  title: string,
+  candidateArtists: string[]
+): Promise<{ title: string; artist: string; artworkUrl?: string } | null> {
+  const cleanTitle = stripEllipsis(title);
+  const normTargetTitle = normalizeForMatch(
+    stripTruncatedFeatureAndParens(cleanTitle) || cleanTitle
+  );
+  if (!normTargetTitle || candidateArtists.length === 0) return null;
+
+  const uniqueArtists = Array.from(
+    new Set(candidateArtists.map((a) => a.trim()).filter(Boolean))
+  ).slice(0, 5);
+
+  const perArtistMatches = await Promise.all(
+    uniqueArtists.map(async (candidateArtist) => {
+      const normCandidateArtist = normalizeForMatch(candidateArtist);
+      if (!normCandidateArtist) return null;
+
+      const term = `${stripTruncatedFeatureAndParens(cleanTitle) || cleanTitle} ${candidateArtist}`.trim();
+      const [itunesHits, deezerHits] = await Promise.all([
+        queryItunesCatalog(term),
+        queryDeezerCatalog(term),
+      ]);
+
+      const allHits = [...itunesHits, ...deezerHits];
+      const strictHit = allHits.find((item) => {
+        const normItemTitle = normalizeForMatch(item.title);
+        const normItemBaseTitle = normalizeForMatch(
+          stripTruncatedFeatureAndParens(item.title)
+        );
+        const titleMatches =
+          normItemTitle === normTargetTitle ||
+          (normTargetTitle.length >= 3 && normItemBaseTitle === normTargetTitle);
+
+        if (!titleMatches) return false;
+
+        const normItemArtist = normalizeForMatch(item.artist);
+        const normPrimaryItemArtist = normalizeForMatch(
+          item.artist.split(/\s*(?:,|&|feat\.?|ft\.?|x)\s*/i)[0] || item.artist
+        );
+
+        return (
+          normItemArtist === normCandidateArtist ||
+          normPrimaryItemArtist === normCandidateArtist
+        );
+      });
+
+      if (!strictHit) return null;
+
+      return {
+        candidateArtist,
+        title: strictHit.title,
+        artist: strictHit.artist,
+        artworkUrl: upscaleItunesArtwork(strictHit.artworkUrl),
+      };
+    })
+  );
+
+  const valid = perArtistMatches.filter(
+    (m): m is NonNullable<typeof m> => m !== null
+  );
+
+  // Only assign an artist automatically when exactly 1 of the card's Top Artists strictly matches
+  if (valid.length !== 1) return null;
+
+  return {
+    title: valid[0].title,
+    artist: valid[0].artist,
+    artworkUrl: valid[0].artworkUrl,
+  };
+}
+
 export async function resolveTrackViaCatalog(
-  input: ScannedTrackInput
+  input: ScannedTrackInput,
+  candidateArtists?: string[]
 ): Promise<ScannedTrackResult> {
   const rawTitle = input.rawTitle.trim();
   const rawArtist = input.rawArtist.trim();
@@ -221,6 +295,48 @@ export async function resolveTrackViaCatalog(
     cleanArtistForLookup(
       cleanArtistRaw.split(/\s*(?:,|&|feat\.?|ft\.?|x)\s*/i)[0] || cleanArtistRaw
     ) || artistParts[0] || "";
+
+  // When no explicit artist is printed on the card (e.g. Spotify Listening Stats),
+  // strictly match only against the card's own Top Artists; otherwise leave artist blank.
+  if (!primaryArtist) {
+    if (cleanTitle && candidateArtists && candidateArtists.length > 0) {
+      const matched = await matchTrackAgainstCandidateArtists(
+        cleanTitle,
+        candidateArtists
+      );
+      if (matched) {
+        return {
+          rawTitle,
+          rawArtist: "",
+          playCount: input.playCount,
+          resolvedTitle: matched.title || cleanTitle,
+          resolvedArtist: matched.artist,
+          artworkUrl: matched.artworkUrl,
+          wasTruncated,
+          matches: [
+            {
+              title: matched.title,
+              artist: matched.artist,
+              artworkUrl: matched.artworkUrl,
+              source: "itunes",
+              score: 120,
+            },
+          ],
+        };
+      }
+    }
+
+    return {
+      rawTitle,
+      rawArtist: "",
+      playCount: input.playCount,
+      resolvedTitle: cleanTitle || rawTitle,
+      resolvedArtist: "",
+      artworkUrl: undefined,
+      wasTruncated,
+      matches: [],
+    };
+  }
 
   if (!wasTruncated || (!cleanTitle && !baseTitle && !primaryArtist)) {
     const artworkUrl =
@@ -471,9 +587,12 @@ export async function enrichTrackChartArtwork<
 }
 
 export async function resolveScannedTracks(
-  inputs: ScannedTrackInput[]
+  inputs: ScannedTrackInput[],
+  candidateArtists?: string[]
 ): Promise<ScannedTrackResult[]> {
-  return Promise.all(inputs.map((t) => resolveTrackViaCatalog(t)));
+  return Promise.all(
+    inputs.map((t) => resolveTrackViaCatalog(t, candidateArtists))
+  );
 }
 
 function isUsableGenre(genre?: string): genre is string {

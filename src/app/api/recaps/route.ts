@@ -211,7 +211,9 @@ export async function POST(req: NextRequest) {
             .slice(0, 5)
             .map((t) => ({
               title: t.title.trim(),
-              artist: t.artist?.trim() || topArtist,
+              artist: isSpotifyWeekly
+                ? (t.artist?.trim() || "")
+                : (t.artist?.trim() || topArtist),
               ...(!isSpotifyWeekly &&
               typeof t.streams === "number" &&
               t.streams > 0
@@ -219,11 +221,15 @@ export async function POST(req: NextRequest) {
                 : {}),
               ...(t.artworkUrl?.trim() ? { artworkUrl: t.artworkUrl.trim() } : {}),
             }))
-        : [{ title: topTrack, artist: topArtist }];
+        : [{ title: topTrack, artist: isSpotifyWeekly ? "" : topArtist }];
 
     const { tracks: topTracks } = await enrichTopTracksList(
       initialTopTracks,
-      topArtist
+      topArtist,
+      {
+        platform,
+        candidateArtists: topArtists.map((a) => a.name),
+      }
     );
     const resolvedTopTrack =
       topTracks[0]?.title && !/(\.{2,}|…)$/.test(topTracks[0].title) && /(\.{2,}|…)$/.test(topTrack)

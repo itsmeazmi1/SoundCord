@@ -1,6 +1,7 @@
 import {
   isTruncatedText,
   lookupTrackArtworkUrl,
+  matchTrackAgainstCandidateArtists,
   resolveTrackViaCatalog,
 } from "./catalogLookup";
 import { prisma } from "./prisma";
@@ -11,28 +12,82 @@ const RECHECK_TTL_MS = 10 * 60 * 1000;
 
 /**
  * Resolves missing track album covers and truncated (`...`) track titles via iTunes/Deezer/MusicBrainz.
+ * For Spotify Listening Stats recaps (which omit track artists on screenshots), only assigns an artist
+ * when strictly matched against the member's Top Artists; otherwise leaves artist blank rather than guessing.
  */
 export async function enrichTopTracksList(
   tracks: TopTrackEntry[],
-  fallbackArtist: string
+  fallbackArtist: string,
+  options?: {
+    platform?: string;
+    candidateArtists?: string[];
+  }
 ): Promise<{ tracks: TopTrackEntry[]; changed: boolean }> {
   let changed = false;
+  const isSpotifyStats = options?.platform === "spotify_listening_stats";
+  const candidateArtists = (options?.candidateArtists ?? []).filter(Boolean);
+
+  // Detect legacy Spotify Listening Stats uploads where all/most tracks were accidentally tagged with topArtist
+  const fallbackLower = fallbackArtist.trim().toLowerCase();
+  const topArtistRepeatCount =
+    isSpotifyStats && fallbackLower
+      ? tracks.filter((t) => t.artist.trim().toLowerCase() === fallbackLower).length
+      : 0;
+  const suspectMassFallback =
+    isSpotifyStats && candidateArtists.length > 1 && topArtistRepeatCount >= 2;
 
   const enriched = await Promise.all(
     tracks.map(async (t) => {
       const title = t.title.trim();
-      const artist = (t.artist || fallbackArtist).trim();
+      const artist = isSpotifyStats
+        ? t.artist.trim()
+        : (t.artist || fallbackArtist).trim();
+
+      if (
+        isSpotifyStats &&
+        (!artist ||
+          (suspectMassFallback &&
+            artist.toLowerCase() === fallbackLower))
+      ) {
+        const matched = await matchTrackAgainstCandidateArtists(
+          title,
+          candidateArtists
+        );
+
+        const nextTitle = matched?.title || title;
+        const nextArtist = matched?.artist || "";
+        const nextArtwork = matched?.artworkUrl;
+
+        if (
+          nextTitle !== t.title ||
+          nextArtist !== t.artist ||
+          nextArtwork !== t.artworkUrl
+        ) {
+          changed = true;
+        }
+
+        return {
+          ...t,
+          title: nextTitle,
+          artist: nextArtist,
+          ...(nextArtwork ? { artworkUrl: nextArtwork } : { artworkUrl: undefined }),
+        };
+      }
+
       const titleTruncated = isTruncatedText(title);
       const artistTruncated =
-        isTruncatedText(artist) || /[,&\s]$/.test(artist);
+        Boolean(artist) && (isTruncatedText(artist) || /[,&\s]$/.test(artist));
 
       if (titleTruncated || artistTruncated) {
-        const resolved = await resolveTrackViaCatalog({
-          rawTitle: title,
-          rawArtist: artist,
-          playCount: t.streams,
-          truncated: true,
-        });
+        const resolved = await resolveTrackViaCatalog(
+          {
+            rawTitle: title,
+            rawArtist: artist,
+            playCount: t.streams,
+            truncated: true,
+          },
+          isSpotifyStats ? candidateArtists : undefined
+        );
 
         const nextTitle =
           resolved.resolvedTitle && !isTruncatedText(resolved.resolvedTitle)
@@ -62,7 +117,7 @@ export async function enrichTopTracksList(
         };
       }
 
-      if (!t.artworkUrl) {
+      if (!t.artworkUrl && artist) {
         const artworkUrl = await lookupTrackArtworkUrl(title, artist);
         if (artworkUrl) {
           changed = true;
@@ -78,8 +133,9 @@ export async function enrichTopTracksList(
 }
 
 /**
- * Enriches recap DTOs missing track album art or carrying truncated (`...`) titles,
- * and persists healed fields asynchronously to Postgres so subsequent reads stay instant.
+ * Enriches recap DTOs missing track album art, carrying truncated (`...`) titles,
+ * or carrying misattributed Spotify Listening Stats track artists,
+ * and persists healed fields to Postgres so subsequent reads stay instant.
  */
 export async function enrichRecapsWithCatalog(
   recaps: RecapDTO[]
@@ -91,13 +147,32 @@ export async function enrichRecapsWithCatalog(
 
   return Promise.all(
     recaps.map(async (recap) => {
-      const needsTrackWork = recap.topTracks.some(
-        (t) =>
-          !t.artworkUrl ||
-          isTruncatedText(t.title) ||
-          isTruncatedText(t.artist) ||
-          /[,&\s]$/.test(t.artist.trim())
-      );
+      const isSpotifyStats = recap.platform === "spotify_listening_stats";
+      const topArtistLower = recap.topArtist.trim().toLowerCase();
+      const repeatedTopArtistCount =
+        isSpotifyStats && topArtistLower && recap.topArtists.length > 1
+          ? recap.topTracks.filter(
+              (t) => t.artist.trim().toLowerCase() === topArtistLower
+            ).length
+          : 0;
+      const needsSpotifyReverify = repeatedTopArtistCount >= 2;
+
+      const needsTrackWork =
+        needsSpotifyReverify ||
+        recap.topTracks.some((t) => {
+          if (isSpotifyStats) {
+            return (
+              isTruncatedText(t.title) ||
+              (Boolean(t.artist.trim()) && !t.artworkUrl)
+            );
+          }
+          return (
+            !t.artworkUrl ||
+            isTruncatedText(t.title) ||
+            isTruncatedText(t.artist) ||
+            /[,&\s]$/.test(t.artist.trim())
+          );
+        });
 
       if (!needsTrackWork) return recap;
 
@@ -108,9 +183,14 @@ export async function enrichRecapsWithCatalog(
       recentlyCheckedRecaps.set(recap.id, now);
 
       try {
+        const candidateArtists = recap.topArtists.map((a) => a.name);
         const { tracks, changed } = await enrichTopTracksList(
           recap.topTracks,
-          recap.topArtist
+          recap.topArtist,
+          {
+            platform: recap.platform,
+            candidateArtists,
+          }
         );
 
         let nextTopTrack = recap.topTrack;
@@ -123,11 +203,18 @@ export async function enrichRecapsWithCatalog(
         }
 
         if (changed || nextTopTrack !== recap.topTrack) {
+          const cleanStoredTracks = tracks.map((track) => ({
+            title: track.title,
+            artist: track.artist,
+            ...(typeof track.streams === "number" ? { streams: track.streams } : {}),
+            ...(track.artworkUrl ? { artworkUrl: track.artworkUrl } : {}),
+          }));
+
           await prisma.recap
             .update({
               where: { id: recap.id },
               data: {
-                topTracksJson: JSON.stringify(tracks),
+                topTracksJson: JSON.stringify(cleanStoredTracks),
                 ...(nextTopTrack !== recap.topTrack
                   ? { topTrack: nextTopTrack }
                   : {}),
@@ -138,7 +225,7 @@ export async function enrichRecapsWithCatalog(
           return {
             ...recap,
             topTrack: nextTopTrack,
-            topTracks: tracks,
+            topTracks: cleanStoredTracks,
           };
         }
       } catch {

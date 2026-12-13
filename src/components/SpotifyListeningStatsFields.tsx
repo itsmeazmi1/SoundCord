@@ -315,9 +315,11 @@ export function SpotifyListeningStatsFields({
                   <input
                     type="text"
                     value={slot.artist}
-                    onChange={(e) => updateTrack(idx, { artist: e.target.value })}
-                    placeholder="Artist"
-                    className="w-24 shrink-0 rounded-xl border border-white/10 bg-[#111226] px-2.5 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-[#3B82F6] sm:w-28"
+                    onChange={(e) =>
+                      updateTrack(idx, { artist: e.target.value, artworkUrl: undefined })
+                    }
+                    placeholder="Artist (optional)"
+                    className="w-24 shrink-0 rounded-xl border border-white/10 bg-[#111226] px-2.5 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-[#3B82F6] sm:w-32"
                   />
                   <button
                     type="button"
