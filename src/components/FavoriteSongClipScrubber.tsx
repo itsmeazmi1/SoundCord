@@ -58,10 +58,12 @@ export function FavoriteSongClipScrubber({
   const [customError, setCustomError] = useState<string | null>(null);
 
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const draggingRef = useRef<{
-    pointerId: number;
-    offsetPct: number;
-  } | null>(null);
+  const draggingRef = useRef<
+    | { mode: "move"; pointerId: number; offsetPct: number }
+    | { mode: "resize-left"; pointerId: number; anchorEndSec: number }
+    | { mode: "resize-right"; pointerId: number; anchorStartSec: number }
+    | null
+  >(null);
 
   const ytHostRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
@@ -364,19 +366,67 @@ export function FavoriteSongClipScrubber({
     [favSong.previewUrl, favSong.youtubeId, seekAndPlayYoutube, startFallbackPreview, ytError]
   );
 
-  const updateFromPointer = (clientX: number, offsetPct: number): number => {
+  const updateFromDrag = (
+    clientX: number,
+    drag: NonNullable<typeof draggingRef.current>
+  ): { clipStart: number; clipLength: number; seekTo: number } => {
     const track = trackRef.current;
-    if (!track) return clipStart;
+    if (!track) {
+      return { clipStart, clipLength, seekTo: clipStart };
+    }
     const rect = track.getBoundingClientRect();
-    if (rect.width <= 0) return clipStart;
-    const pointerPct = (clientX - rect.left) / rect.width;
+    if (rect.width <= 0) {
+      return { clipStart, clipLength, seekTo: clipStart };
+    }
+
+    const pointerPct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+
+    if (drag.mode === "resize-left") {
+      const anchorEnd = Math.min(durationSec, Math.max(5, drag.anchorEndSec));
+      const rawStart = Math.round(pointerPct * durationSec);
+      const minStart = Math.max(0, anchorEnd - 30);
+      const maxValidStart = Math.max(0, anchorEnd - 5);
+      const nextStart = Math.max(minStart, Math.min(maxValidStart, rawStart));
+      const nextLen = Math.min(30, Math.max(5, anchorEnd - nextStart));
+      onChange({
+        ...favSong,
+        durationSec,
+        clipStart: nextStart,
+        clipLength: nextLen,
+      });
+      return { clipStart: nextStart, clipLength: nextLen, seekTo: nextStart };
+    }
+
+    if (drag.mode === "resize-right") {
+      const anchorStart = Math.max(0, Math.min(drag.anchorStartSec, durationSec - 5));
+      const rawEnd = Math.round(pointerPct * durationSec);
+      const maxLen = Math.min(30, durationSec - anchorStart);
+      const nextLen = Math.max(5, Math.min(maxLen, rawEnd - anchorStart));
+      onChange({
+        ...favSong,
+        durationSec,
+        clipStart: anchorStart,
+        clipLength: nextLen,
+      });
+      // Audition the tail (~4s before the chosen stop point) so user hears the exact cutoff & loop
+      const auditionStart =
+        nextLen > 4
+          ? Math.max(anchorStart, anchorStart + nextLen - 4)
+          : anchorStart;
+      return {
+        clipStart: anchorStart,
+        clipLength: nextLen,
+        seekTo: auditionStart,
+      };
+    }
+
     const windowWidthPct = Math.min(1, clipLength / durationSec);
     const startPct = Math.max(
       0,
-      Math.min(1 - windowWidthPct, pointerPct - offsetPct)
+      Math.min(1 - windowWidthPct, pointerPct - drag.offsetPct)
     );
-    const nextStart = Math.round(startPct * durationSec);
-    return commitClipStart(nextStart);
+    const nextStart = commitClipStart(Math.round(startPct * durationSec));
+    return { clipStart: nextStart, clipLength, seekTo: nextStart };
   };
 
   const handleTrackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -395,29 +445,60 @@ export function FavoriteSongClipScrubber({
       ? pointerPct - windowLeftPct
       : windowWidthPct / 2;
 
+    const drag: NonNullable<typeof draggingRef.current> = {
+      mode: "move",
+      pointerId: e.pointerId,
+      offsetPct,
+    };
     track.setPointerCapture(e.pointerId);
-    draggingRef.current = { pointerId: e.pointerId, offsetPct };
+    draggingRef.current = drag;
     pauseForScrub();
-    updateFromPointer(e.clientX, offsetPct);
+    updateFromDrag(e.clientX, drag);
+  };
+
+  const handleResizeHandlePointerDown = (
+    side: "left" | "right",
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    e.stopPropagation();
+    const track = trackRef.current;
+    if (!track) return;
+
+    const drag: NonNullable<typeof draggingRef.current> =
+      side === "left"
+        ? {
+            mode: "resize-left",
+            pointerId: e.pointerId,
+            anchorEndSec: clipStart + clipLength,
+          }
+        : {
+            mode: "resize-right",
+            pointerId: e.pointerId,
+            anchorStartSec: clipStart,
+          };
+
+    track.setPointerCapture(e.pointerId);
+    draggingRef.current = drag;
+    pauseForScrub();
   };
 
   const handleTrackPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = draggingRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
-    updateFromPointer(e.clientX, drag.offsetPct);
+    updateFromDrag(e.clientX, drag);
   };
 
   const handleTrackPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = draggingRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
-    const releasedStart = updateFromPointer(e.clientX, drag.offsetPct);
+    const result = updateFromDrag(e.clientX, drag);
     draggingRef.current = null;
     try {
       trackRef.current?.releasePointerCapture(e.pointerId);
     } catch {
       // Ignore
     }
-    handleReleaseSeek(releasedStart);
+    handleReleaseSeek(result.seekTo);
   };
 
   const handleClipLengthChange = (nextLen: number) => {
@@ -544,9 +625,14 @@ export function FavoriteSongClipScrubber({
       {/* Clip length pills */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-semibold text-zinc-400">
-          Clip Length
+          Clip Length <span className="text-zinc-500">(5–30s)</span>
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!CLIP_LENGTH_OPTIONS.includes(clipLength as 10 | 15 | 20 | 30) && (
+            <span className="font-telemetry rounded-lg bg-gradient-to-r from-[#8B5CF6] to-[#3B82F6] px-2.5 py-1 text-[11px] font-bold text-white shadow-[0_0_12px_rgba(139,92,246,0.45)]">
+              {clipLength}s
+            </span>
+          )}
           {CLIP_LENGTH_OPTIONS.map((len) => {
             const active = clipLength === len;
             return (
@@ -600,7 +686,7 @@ export function FavoriteSongClipScrubber({
             })}
           </div>
 
-          {/* Highlighted glowing draggable selection window */}
+          {/* Highlighted glowing draggable + resizable selection window */}
           <div
             className="pointer-events-none absolute bottom-1 top-1 z-10 rounded-lg border-2 border-[#A78BFA] bg-gradient-to-r from-[#8B5CF6]/25 to-[#3B82F6]/25 shadow-[0_0_18px_rgba(139,92,246,0.5)]"
             style={{
@@ -608,8 +694,33 @@ export function FavoriteSongClipScrubber({
               width: `${Math.max(4, windowWidthPct)}%`,
             }}
           >
-            <div className="absolute left-0.5 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-white/80" />
-            <div className="absolute right-0.5 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-white/80" />
+            {/* Left trim handle */}
+            <div
+              role="slider"
+              aria-label="Trim clip start"
+              aria-valuemin={0}
+              aria-valuemax={maxStart}
+              aria-valuenow={clipStart}
+              onPointerDown={(e) => handleResizeHandlePointerDown("left", e)}
+              className="group/handle pointer-events-auto absolute -left-2 bottom-0 top-0 z-30 flex w-4 cursor-ew-resize touch-none items-center justify-center"
+              title="Drag to adjust clip start"
+            >
+              <div className="h-6 w-1 rounded-full bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] transition group-hover/handle:scale-y-110 group-hover/handle:bg-[#38BDF8]" />
+            </div>
+
+            {/* Right trim handle */}
+            <div
+              role="slider"
+              aria-label="Trim clip end"
+              aria-valuemin={5}
+              aria-valuemax={30}
+              aria-valuenow={clipLength}
+              onPointerDown={(e) => handleResizeHandlePointerDown("right", e)}
+              className="group/handle pointer-events-auto absolute -right-2 bottom-0 top-0 z-30 flex w-4 cursor-ew-resize touch-none items-center justify-center"
+              title="Drag to adjust where clip stops"
+            >
+              <div className="h-6 w-1 rounded-full bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] transition group-hover/handle:scale-y-110 group-hover/handle:bg-[#38BDF8]" />
+            </div>
           </div>
 
           {/* Live playback playhead inside window */}
@@ -692,7 +803,7 @@ export function FavoriteSongClipScrubber({
           </span>
         ) : (
           <span className="text-[11px] text-zinc-400">
-            Tap or slide anywhere to listen instantly
+            Drag edges to trim (5–30s) or slide to listen instantly
           </span>
         )}
       </div>
