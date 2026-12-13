@@ -33,19 +33,23 @@ export function StyledDisplayName({
     <Component
       className={clsx(
         fontMeta.fontClass,
+        "inline-block w-fit max-w-full px-[0.06em] py-[0.08em] align-bottom",
         hasGradient
           ? "bg-clip-text text-transparent"
           : "text-[#F8FAFC]",
         className
       )}
-      style={
-        hasGradient
+      style={{
+        fontFamily: fontMeta.fontFamily,
+        ...(hasGradient && start && end
           ? {
-              backgroundImage: `linear-gradient(135deg, ${start} 0%, ${end} 100%)`,
+              backgroundImage: `linear-gradient(90deg, ${start} 0%, ${start} 18%, ${end} 82%, ${end} 100%)`,
               WebkitBackgroundClip: "text",
+              backgroundClip: "text",
+              filter: `drop-shadow(0 0 8px ${start}CC) drop-shadow(0 0 18px ${end}99)`,
             }
-          : undefined
-      }
+          : {}),
+      }}
     >
       {displayName}
     </Component>

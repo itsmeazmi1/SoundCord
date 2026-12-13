@@ -680,14 +680,16 @@ export default function LeaderboardsPage() {
                             />
                           </div>
 
-                          <StyledDisplayName
-                            as="p"
-                            displayName={entry.member.displayName}
-                            nameFont={entry.member.nameFont}
-                            nameGradientStart={entry.member.nameGradientStart}
-                            nameGradientEnd={entry.member.nameGradientEnd}
-                            className="mt-3 block w-full truncate text-sm sm:mt-4 sm:text-base"
-                          />
+                          <div className="mt-3 flex w-full justify-center sm:mt-4">
+                            <StyledDisplayName
+                              as="p"
+                              displayName={entry.member.displayName}
+                              nameFont={entry.member.nameFont}
+                              nameGradientStart={entry.member.nameGradientStart}
+                              nameGradientEnd={entry.member.nameGradientEnd}
+                              className="truncate text-sm sm:text-base"
+                            />
+                          </div>
                           <p className="w-full truncate text-[11px] text-[#A5B4FC] sm:text-xs">
                             @{entry.member.username}
                           </p>

@@ -515,13 +515,13 @@ export function EditProfileModal({
               <span className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
                 Live Name Preview
               </span>
-              <div className="max-w-full overflow-hidden">
+              <div className="max-w-full overflow-hidden px-2">
                 <StyledDisplayName
                   displayName={member.displayName}
                   nameFont={nameFont}
                   nameGradientStart={nameGradientStart}
                   nameGradientEnd={nameGradientEnd}
-                  className="block max-w-full truncate text-2xl sm:text-3xl"
+                  className="truncate text-2xl sm:text-3xl"
                 />
               </div>
               <span className="mt-1 text-xs text-zinc-400">
@@ -561,7 +561,7 @@ export function EditProfileModal({
                         nameFont={opt.id}
                         nameGradientStart={nameGradientStart}
                         nameGradientEnd={nameGradientEnd}
-                        className="block w-full truncate text-base"
+                        className="truncate text-lg"
                       />
                       <span className="mt-1 text-[10px] text-zinc-400">
                         {opt.tagline}

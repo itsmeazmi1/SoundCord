@@ -10,38 +10,44 @@ export interface NameFontOption {
   label: string;
   tagline: string;
   fontClass: string;
+  fontFamily: string;
 }
 
 export const NAME_FONT_OPTIONS: NameFontOption[] = [
   {
     id: "modern",
     label: "Modern",
-    tagline: "Plus Jakarta Sans",
+    tagline: "Sleek geometric sans",
     fontClass: "font-nameModern font-bold",
+    fontFamily: "var(--font-modern), system-ui, sans-serif",
   },
   {
     id: "sakura",
     label: "Sakura",
     tagline: "Bubbly & rounded",
     fontClass: "font-nameSakura font-normal tracking-wide",
+    fontFamily: "var(--font-sakura), cursive, sans-serif",
   },
   {
     id: "medieval",
     label: "Medieval",
     tagline: "Gothic blackletter",
-    fontClass: "font-nameMedieval font-normal tracking-wide",
+    fontClass: "font-nameMedieval font-normal tracking-wider",
+    fontFamily: "var(--font-medieval), Georgia, serif",
   },
   {
     id: "8bit",
     label: "8-Bit",
     tagline: "Retro pixel arcade",
-    fontClass: "font-name8bit font-normal text-[0.76em] leading-relaxed",
+    fontClass: "font-name8bit font-normal text-[0.72em] leading-relaxed",
+    fontFamily: "var(--font-8bit), ui-monospace, monospace",
   },
   {
     id: "editorial",
     label: "Editorial",
-    tagline: "Bold album-cover",
-    fontClass: "font-nameEditorial font-extrabold tracking-tight",
+    tagline: "Magazine italic serif",
+    fontClass: "font-nameEditorial font-extrabold italic tracking-tight",
+    fontFamily: "var(--font-editorial), Georgia, serif",
   },
 ];
 

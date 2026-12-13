@@ -4,9 +4,9 @@ import {
   Fredoka,
   JetBrains_Mono,
   Nunito,
+  Playfair_Display,
   Plus_Jakarta_Sans,
   Press_Start_2P,
-  Syne,
   UnifrakturMaguntia,
 } from "next/font/google";
 import "./globals.css";
@@ -53,8 +53,10 @@ const pressStart2P = Press_Start_2P({
   variable: "--font-8bit",
 });
 
-const syne = Syne({
+const playfairEditorial = Playfair_Display({
   subsets: ["latin"],
+  weight: ["700", "800"],
+  style: ["italic", "normal"],
   variable: "--font-editorial",
 });
 
@@ -77,7 +79,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${fredoka.variable} ${nunito.variable} ${jetbrainsMono.variable} ${plusJakartaSans.variable} ${cherryBombOne.variable} ${unifrakturMaguntia.variable} ${pressStart2P.variable} ${syne.variable} dark overflow-x-hidden`}
+      className={`${fredoka.variable} ${nunito.variable} ${jetbrainsMono.variable} ${plusJakartaSans.variable} ${cherryBombOne.variable} ${unifrakturMaguntia.variable} ${pressStart2P.variable} ${playfairEditorial.variable} dark overflow-x-hidden`}
     >
       <body className="min-h-screen overflow-x-hidden bg-[#090914] font-sans text-[#F8FAFC] antialiased">
         <AuthProvider>{children}</AuthProvider>
