@@ -83,6 +83,7 @@ export function EditProfileModal({
   const [songResults, setSongResults] = useState<SongCandidate[]>([]);
   const [searchingSong, setSearchingSong] = useState(false);
   const [matchingYoutube, setMatchingYoutube] = useState(false);
+  const [autoPlayToken, setAutoPlayToken] = useState(0);
   const matchRequestIdRef = useRef(0);
 
   const [artistQuery, setArtistQuery] = useState("");
@@ -166,6 +167,7 @@ export function EditProfileModal({
     setAlbumQuery("");
     setAlbumResults([]);
     setMatchingYoutube(false);
+    setAutoPlayToken(0);
     setError(null);
 
     if (
@@ -555,6 +557,7 @@ export function EditProfileModal({
                   <FavoriteSongClipScrubber
                     favSong={favSong}
                     matchingYoutube={matchingYoutube}
+                    autoPlayToken={autoPlayToken}
                     onChange={setFavSong}
                   />
                 </div>
@@ -594,6 +597,7 @@ export function EditProfileModal({
                         });
                         setSongQuery("");
                         setSongResults([]);
+                        setAutoPlayToken((n) => n + 1);
                         void runYoutubeMatch(s.title, s.artist, initialDuration);
                       }}
                       className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/[0.07]"

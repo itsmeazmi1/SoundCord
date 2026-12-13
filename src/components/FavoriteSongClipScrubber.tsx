@@ -35,10 +35,12 @@ const WAVEFORM_BARS = Array.from({ length: 56 }, (_, idx) => {
 export function FavoriteSongClipScrubber({
   favSong,
   matchingYoutube,
+  autoPlayToken = 0,
   onChange,
 }: {
   favSong: FavSong;
   matchingYoutube: boolean;
+  autoPlayToken?: number;
   onChange: (next: FavSong) => void;
 }) {
   const durationSec = Math.max(30, Math.round(favSong.durationSec ?? 240));
@@ -64,11 +66,15 @@ export function FavoriteSongClipScrubber({
   const ytHostRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const ytReadyRef = useRef(false);
+  const ytMountingRef = useRef(false);
+  const pendingPlayAtRef = useRef<number | null>(null);
+  const sliderDraggingRef = useRef(false);
   const fallbackAudioRef = useRef<HTMLAudioElement | null>(null);
   const activeClipRef = useRef({ clipStart, clipLength, isPreviewing });
   activeClipRef.current = { clipStart, clipLength, isPreviewing };
 
   const stopAllPlayback = useCallback(() => {
+    pendingPlayAtRef.current = null;
     setIsPreviewing(false);
     setUsingFallbackAudio(false);
     setPlayheadSec(activeClipRef.current.clipStart);
@@ -85,11 +91,66 @@ export function FavoriteSongClipScrubber({
     }
   }, []);
 
-  // Reset YT error state and stop playback when video ID changes
+  const pauseForScrub = useCallback(() => {
+    pendingPlayAtRef.current = null;
+    if (ytPlayerRef.current && ytReadyRef.current) {
+      try {
+        ytPlayerRef.current.pauseVideo();
+      } catch {
+        // Ignore
+      }
+    }
+    if (fallbackAudioRef.current) {
+      fallbackAudioRef.current.pause();
+    }
+  }, []);
+
+  const startFallbackPreview = useCallback(() => {
+    const previewUrl = favSong.previewUrl;
+    if (!previewUrl) {
+      setIsPreviewing(false);
+      return;
+    }
+    if (!fallbackAudioRef.current || fallbackAudioRef.current.src !== previewUrl) {
+      if (fallbackAudioRef.current) {
+        fallbackAudioRef.current.pause();
+      }
+      const audio = new Audio(previewUrl);
+      audio.volume = 0.75;
+      fallbackAudioRef.current = audio;
+    }
+    fallbackAudioRef.current.currentTime = 0;
+    fallbackAudioRef.current
+      .play()
+      .then(() => {
+        setUsingFallbackAudio(true);
+        setIsPreviewing(true);
+      })
+      .catch(() => {
+        setIsPreviewing(false);
+      });
+  }, [favSong.previewUrl]);
+
+  // Request auto-play when user newly picks a song from search results
+  useEffect(() => {
+    if (autoPlayToken > 0) {
+      pendingPlayAtRef.current = activeClipRef.current.clipStart;
+    }
+  }, [autoPlayToken]);
+
+  // Preload & warm up hidden YouTube IFrame Player the instant youtubeId is available
   useEffect(() => {
     setYtError(false);
-    stopAllPlayback();
-    return () => {
+    setIsPreviewing(false);
+    setUsingFallbackAudio(false);
+    setPlayheadSec(activeClipRef.current.clipStart);
+
+    const videoId = favSong.youtubeId;
+    let cancelled = false;
+
+    const cleanupPlayer = () => {
+      ytMountingRef.current = false;
+      ytReadyRef.current = false;
       if (ytPlayerRef.current) {
         try {
           ytPlayerRef.current.destroy();
@@ -97,14 +158,104 @@ export function FavoriteSongClipScrubber({
           // Ignore destroy failure
         }
         ytPlayerRef.current = null;
-        ytReadyRef.current = false;
       }
       if (fallbackAudioRef.current) {
         fallbackAudioRef.current.pause();
         fallbackAudioRef.current = null;
       }
     };
-  }, [favSong.youtubeId, stopAllPlayback]);
+
+    if (!videoId) {
+      cleanupPlayer();
+      return cleanupPlayer;
+    }
+
+    ytMountingRef.current = true;
+    loadYoutubeIframeApi()
+      .then((YT) => {
+        if (cancelled || !ytHostRef.current) return;
+
+        if (ytPlayerRef.current) {
+          try {
+            ytPlayerRef.current.destroy();
+          } catch {
+            // Ignore
+          }
+          ytPlayerRef.current = null;
+        }
+        ytReadyRef.current = false;
+
+        const mount = document.createElement("div");
+        ytHostRef.current.innerHTML = "";
+        ytHostRef.current.appendChild(mount);
+
+        ytPlayerRef.current = new YT.Player(mount, {
+          height: "1",
+          width: "1",
+          videoId,
+          playerVars: {
+            autoplay: 0,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            modestbranding: 1,
+            rel: 0,
+            start: activeClipRef.current.clipStart,
+            playsinline: 1,
+          },
+          events: {
+            onReady: (ev) => {
+              if (cancelled) return;
+              ytReadyRef.current = true;
+              ytMountingRef.current = false;
+              ev.target.setVolume(80);
+              const queuedStart = pendingPlayAtRef.current;
+              if (queuedStart !== null) {
+                pendingPlayAtRef.current = null;
+                ev.target.seekTo(queuedStart, true);
+                ev.target.playVideo();
+                setPlayheadSec(queuedStart);
+                setUsingFallbackAudio(false);
+                setIsPreviewing(true);
+              }
+            },
+            onStateChange: (ev) => {
+              if (cancelled) return;
+              if (ev.data === YT.PlayerState?.ENDED) {
+                const start = activeClipRef.current.clipStart;
+                ev.target.seekTo(start, true);
+                ev.target.playVideo();
+                setPlayheadSec(start);
+              }
+            },
+            onError: () => {
+              if (cancelled) return;
+              ytReadyRef.current = false;
+              ytMountingRef.current = false;
+              setYtError(true);
+              if (pendingPlayAtRef.current !== null || activeClipRef.current.isPreviewing) {
+                pendingPlayAtRef.current = null;
+                startFallbackPreview();
+              }
+            },
+          },
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        ytMountingRef.current = false;
+        setYtError(true);
+        if (pendingPlayAtRef.current !== null) {
+          pendingPlayAtRef.current = null;
+          startFallbackPreview();
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      cleanupPlayer();
+    };
+  }, [favSong.youtubeId, startFallbackPreview]);
 
   // Keep playhead clamped when clipStart moves while paused
   useEffect(() => {
@@ -150,32 +301,6 @@ export function FavoriteSongClipScrubber({
     return () => window.clearInterval(interval);
   }, [isPreviewing, usingFallbackAudio]);
 
-  const startFallbackPreview = useCallback(() => {
-    const previewUrl = favSong.previewUrl;
-    if (!previewUrl) {
-      setIsPreviewing(false);
-      return;
-    }
-    if (!fallbackAudioRef.current || fallbackAudioRef.current.src !== previewUrl) {
-      if (fallbackAudioRef.current) {
-        fallbackAudioRef.current.pause();
-      }
-      const audio = new Audio(previewUrl);
-      audio.volume = 0.75;
-      fallbackAudioRef.current = audio;
-    }
-    fallbackAudioRef.current.currentTime = 0;
-    fallbackAudioRef.current
-      .play()
-      .then(() => {
-        setUsingFallbackAudio(true);
-        setIsPreviewing(true);
-      })
-      .catch(() => {
-        setIsPreviewing(false);
-      });
-  }, [favSong.previewUrl]);
-
   const seekAndPlayYoutube = useCallback(
     async (startAt: number) => {
       const videoId = favSong.youtubeId;
@@ -186,74 +311,22 @@ export function FavoriteSongClipScrubber({
 
       if (ytPlayerRef.current && ytReadyRef.current) {
         try {
+          pendingPlayAtRef.current = null;
           ytPlayerRef.current.seekTo(startAt, true);
           ytPlayerRef.current.playVideo();
+          setPlayheadSec(startAt);
           setUsingFallbackAudio(false);
           setIsPreviewing(true);
           return;
         } catch {
-          // Fall through to re-init
+          // Fall through if player not ready
         }
       }
 
-      try {
-        const YT = await loadYoutubeIframeApi();
-        if (!ytHostRef.current) return;
-
-        if (ytPlayerRef.current) {
-          try {
-            ytPlayerRef.current.destroy();
-          } catch {
-            // Ignore
-          }
-          ytPlayerRef.current = null;
-          ytReadyRef.current = false;
-        }
-
-        const mount = document.createElement("div");
-        ytHostRef.current.innerHTML = "";
-        ytHostRef.current.appendChild(mount);
-
-        ytPlayerRef.current = new YT.Player(mount, {
-          height: "1",
-          width: "1",
-          videoId,
-          playerVars: {
-            autoplay: 1,
-            controls: 0,
-            disablekb: 1,
-            fs: 0,
-            modestbranding: 1,
-            rel: 0,
-            start: startAt,
-            playsinline: 1,
-          },
-          events: {
-            onReady: (ev) => {
-              ytReadyRef.current = true;
-              ev.target.setVolume(80);
-              ev.target.seekTo(activeClipRef.current.clipStart, true);
-              ev.target.playVideo();
-              setUsingFallbackAudio(false);
-              setIsPreviewing(true);
-            },
-            onStateChange: (ev) => {
-              if (ev.data === YT.PlayerState?.ENDED) {
-                ev.target.seekTo(activeClipRef.current.clipStart, true);
-                ev.target.playVideo();
-              }
-            },
-            onError: () => {
-              setYtError(true);
-              startFallbackPreview();
-            },
-          },
-        });
-        setIsPreviewing(true);
-      } catch {
-        setYtError(true);
-        startFallbackPreview();
-      }
+      // Queue instant playback if preloaded player is still warming up
+      pendingPlayAtRef.current = startAt;
+      setPlayheadSec(startAt);
+      setIsPreviewing(true);
     },
     [favSong.youtubeId, startFallbackPreview, ytError]
   );
@@ -282,20 +355,13 @@ export function FavoriteSongClipScrubber({
 
   const handleReleaseSeek = useCallback(
     (releasedStart: number) => {
-      if (isPreviewing && ytPlayerRef.current && ytReadyRef.current && !ytError) {
-        try {
-          ytPlayerRef.current.seekTo(releasedStart, true);
-          ytPlayerRef.current.playVideo();
-          setPlayheadSec(releasedStart);
-        } catch {
-          // Ignore seek error
-        }
-      } else if (favSong.youtubeId && !ytError) {
-        // Seek right on slider release and start looping preview if user adjusted window
-        seekAndPlayYoutube(releasedStart);
+      if (favSong.youtubeId && !ytError) {
+        void seekAndPlayYoutube(releasedStart);
+      } else if (favSong.previewUrl) {
+        startFallbackPreview();
       }
     },
-    [favSong.youtubeId, isPreviewing, seekAndPlayYoutube, ytError]
+    [favSong.previewUrl, favSong.youtubeId, seekAndPlayYoutube, startFallbackPreview, ytError]
   );
 
   const updateFromPointer = (clientX: number, offsetPct: number): number => {
@@ -331,6 +397,7 @@ export function FavoriteSongClipScrubber({
 
     track.setPointerCapture(e.pointerId);
     draggingRef.current = { pointerId: e.pointerId, offsetPct };
+    pauseForScrub();
     updateFromPointer(e.clientX, offsetPct);
   };
 
@@ -363,9 +430,7 @@ export function FavoriteSongClipScrubber({
       clipLength: safeLen,
       clipStart: nextStart,
     });
-    if (isPreviewing) {
-      handleReleaseSeek(nextStart);
-    }
+    handleReleaseSeek(nextStart);
   };
 
   const handleApplyCustomYoutube = async () => {
@@ -392,17 +457,20 @@ export function FavoriteSongClipScrubber({
         }
       }
       const nextMax = Math.max(0, nextDuration - clipLength);
+      const nextStart = Math.min(clipStart, nextMax);
+      pendingPlayAtRef.current = nextStart;
       onChange({
         ...favSong,
         youtubeId: extracted,
         durationSec: nextDuration,
-        clipStart: Math.min(clipStart, nextMax),
+        clipStart: nextStart,
         clipLength,
       });
       setYtError(false);
       setCustomInput("");
       setCustomOpen(false);
     } catch {
+      pendingPlayAtRef.current = clipStart;
       onChange({
         ...favSong,
         youtubeId: extracted,
@@ -562,13 +630,24 @@ export function FavoriteSongClipScrubber({
             max={maxStart}
             step={1}
             value={clipStart}
-            onChange={(e) => commitClipStart(Number(e.target.value))}
-            onMouseUp={(e) =>
-              handleReleaseSeek(Number((e.target as HTMLInputElement).value))
-            }
-            onTouchEnd={(e) =>
-              handleReleaseSeek(Number((e.target as HTMLInputElement).value))
-            }
+            onPointerDown={() => {
+              sliderDraggingRef.current = true;
+              pauseForScrub();
+            }}
+            onChange={(e) => {
+              const nextVal = commitClipStart(Number(e.target.value));
+              if (!sliderDraggingRef.current) {
+                handleReleaseSeek(nextVal);
+              }
+            }}
+            onPointerUp={(e) => {
+              sliderDraggingRef.current = false;
+              handleReleaseSeek(Number((e.target as HTMLInputElement).value));
+            }}
+            onPointerCancel={(e) => {
+              sliderDraggingRef.current = false;
+              handleReleaseSeek(Number((e.target as HTMLInputElement).value));
+            }}
             onKeyUp={(e) =>
               handleReleaseSeek(Number((e.target as HTMLInputElement).value))
             }
@@ -581,7 +660,7 @@ export function FavoriteSongClipScrubber({
         </div>
       </div>
 
-      {/* Preview Clip button */}
+      {/* Instant playback status + Pause/Play toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -592,17 +671,17 @@ export function FavoriteSongClipScrubber({
           {isPreviewing ? (
             <>
               <Pause className="h-3.5 w-3.5 fill-current" />
-              <span>Stop Preview</span>
+              <span>Pause Clip</span>
             </>
           ) : (
             <>
               <Play className="h-3.5 w-3.5 fill-current" />
-              <span>Preview Clip</span>
+              <span>Play Clip</span>
             </>
           )}
         </button>
 
-        {isPreviewing && (
+        {isPreviewing ? (
           <span className="font-telemetry inline-flex items-center gap-1.5 text-[10px] font-bold text-[#38BDF8]">
             <Volume2 className="h-3.5 w-3.5 animate-pulse" />
             {usingFallbackAudio
@@ -610,6 +689,10 @@ export function FavoriteSongClipScrubber({
               : `LOOPING ${formatTimestamp(clipStart)} – ${formatTimestamp(
                   clipStart + clipLength
                 )}`}
+          </span>
+        ) : (
+          <span className="text-[11px] text-zinc-400">
+            Tap or slide anywhere to listen instantly
           </span>
         )}
       </div>
