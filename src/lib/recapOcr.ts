@@ -386,6 +386,8 @@ export function parseRecapOcrText(rawText: string): ExtractedRecapFields {
     topGenre = foundGenres[0];
   }
 
+  totalMinutes = sanitizeOcrMinutes(totalMinutes, totalStreams);
+
   return {
     platform,
     timeframe,
@@ -402,6 +404,21 @@ export function parseRecapOcrText(rawText: string): ExtractedRecapFields {
     genres: foundGenres.length > 0 ? foundGenres.slice(0, 4) : undefined,
     rawText,
   };
+}
+
+function sanitizeOcrMinutes(
+  totalMinutes: number | undefined,
+  totalStreams: number | undefined
+): number | undefined {
+  if (
+    totalMinutes !== undefined &&
+    totalStreams !== undefined &&
+    totalStreams >= 20 &&
+    totalMinutes < Math.max(15, Math.round(totalStreams * 0.35))
+  ) {
+    return undefined;
+  }
+  return totalMinutes;
 }
 
 function joinColWords(words: OcrWord[]): string {
@@ -585,6 +602,8 @@ export function parseRecapOcrBlocks(
       }
     }
   }
+
+  base.totalMinutes = sanitizeOcrMinutes(base.totalMinutes, base.totalStreams);
 
   return base;
 }

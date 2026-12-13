@@ -208,16 +208,23 @@ Return ONLY valid JSON matching this schema (omit or set null for fields not vis
   "tracksPlayed": integer or null
 }`;
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const models = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-flash-lite-latest",
+  ];
+
+  for (let attempt = 0; attempt < models.length; attempt++) {
+    const model = models[attempt];
     try {
       const geminiRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
           apiKey
         )}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(20000),
+          signal: AbortSignal.timeout(15000),
           body: JSON.stringify({
             contents: [
               {
@@ -236,10 +243,9 @@ Return ONLY valid JSON matching this schema (omit or set null for fields not vis
       );
 
       if (!geminiRes.ok) {
-        const retryable = geminiRes.status === 429 || geminiRes.status >= 500;
-        console.warn("[scan-recap] Gemini non-OK:", geminiRes.status);
-        if (retryable && attempt === 0) {
-          await new Promise((r) => setTimeout(r, 1200));
+        console.warn(`[scan-recap] ${model} non-OK:`, geminiRes.status);
+        if (attempt < models.length - 1) {
+          await new Promise((r) => setTimeout(r, 500));
           continue;
         }
         return null;
@@ -253,9 +259,9 @@ Return ONLY valid JSON matching this schema (omit or set null for fields not vis
 
       const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) {
-        console.warn("[scan-recap] Gemini empty text payload");
-        if (attempt === 0) {
-          await new Promise((r) => setTimeout(r, 800));
+        console.warn(`[scan-recap] ${model} empty text payload`);
+        if (attempt < models.length - 1) {
+          await new Promise((r) => setTimeout(r, 400));
           continue;
         }
         return null;

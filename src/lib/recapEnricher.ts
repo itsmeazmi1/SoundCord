@@ -204,10 +204,16 @@ export async function enrichRecapsWithCatalog(
         isSpotifyStats &&
         (recap.topArtists.length < 5 || recap.topTracks.length < 5);
 
+      const suspiciousMinutes =
+        recap.totalMinutes <= 0 ||
+        (recap.totalMinutes < 25 && recap.totalStreams >= 20) ||
+        (recap.totalStreams >= 40 &&
+          recap.totalMinutes < Math.round(recap.totalStreams * 0.4));
+
       const needsImageBackfill =
         Boolean(recap.imageUrl) &&
         Boolean(process.env.GEMINI_API_KEY?.trim()) &&
-        (recap.totalMinutes <= 0 || missingTunesimoFields || missingSpotifyFields);
+        (suspiciousMinutes || missingTunesimoFields || missingSpotifyFields);
 
       const needsTrackWork =
         needsImageBackfill ||
@@ -244,7 +250,7 @@ export async function enrichRecapsWithCatalog(
           const sr = await scanRecapFromImageUrl(recap.imageUrl, apiKey);
           if (sr) {
             const nextMinutes =
-              recap.totalMinutes <= 0 && sr.minutesPlayed
+              suspiciousMinutes && sr.minutesPlayed && sr.minutesPlayed > recap.totalMinutes
                 ? sr.minutesPlayed
                 : recap.totalMinutes;
             const nextStreams =
@@ -257,7 +263,10 @@ export async function enrichRecapsWithCatalog(
               sr.topArtists.length > recap.topArtists.length ||
               (sr.topArtists.length >= recap.topArtists.length &&
                 recap.topArtists.some((a) => isTruncatedText(a.name)) &&
-                sr.topArtists.some((a) => !isTruncatedText(a.name)))
+                sr.topArtists.some((a) => !isTruncatedText(a.name))) ||
+              (nextMinutes !== recap.totalMinutes &&
+                !isSpotifyStats &&
+                sr.topArtists.length >= recap.topArtists.length)
                 ? mergePreferringFullerArtistNames(
                     sr.topArtists,
                     recap.topArtists,
