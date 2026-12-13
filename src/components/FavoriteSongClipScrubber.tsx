@@ -32,8 +32,8 @@ function waveformHeightAt(sec: number): number {
   return Math.max(22, Math.min(96, Math.round(54 + wave * 68)));
 }
 
-// Deterministic stylized waveform heights across the full song overview bar
-const OVERVIEW_BARS = Array.from({ length: 56 }, (_, idx) =>
+// Stationary stylized waveform bars (never scrolls while sliding)
+const STATIC_WAVEFORM_BARS = Array.from({ length: 56 }, (_, idx) =>
   waveformHeightAt(idx * 3.5)
 );
 
@@ -57,21 +57,6 @@ export function FavoriteSongClipScrubber({
     Math.max(0, Math.min(favSong.clipStart ?? 0, maxStart))
   );
 
-  const zoomSpan = Math.min(
-    durationSec,
-    Math.max(75, roundHalf(clipLength * 2.5 + 20), Math.round(durationSec * 0.45))
-  );
-  const computeCenteredZoomStart = useCallback(
-    (startSec: number, lenSec: number) =>
-      roundHalf(
-        Math.max(
-          0,
-          Math.min(durationSec - zoomSpan, startSec + lenSec / 2 - zoomSpan / 2)
-        )
-      ),
-    [durationSec, zoomSpan]
-  );
-
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [playheadSec, setPlayheadSec] = useState(clipStart);
   const [ytError, setYtError] = useState(false);
@@ -80,37 +65,12 @@ export function FavoriteSongClipScrubber({
   const [customInput, setCustomInput] = useState("");
   const [customLoading, setCustomLoading] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
-  const [zoomViewStart, setZoomViewStart] = useState(() =>
-    computeCenteredZoomStart(clipStart, clipLength)
-  );
 
-  const overviewTrackRef = useRef<HTMLDivElement | null>(null);
-  const zoomTrackRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef<
-    | {
-        surface: "overview" | "zoom";
-        mode: "move";
-        pointerId: number;
-        offsetPct: number;
-        rangeStart: number;
-        rangeSpan: number;
-      }
-    | {
-        surface: "zoom";
-        mode: "resize-left";
-        pointerId: number;
-        anchorEndSec: number;
-        rangeStart: number;
-        rangeSpan: number;
-      }
-    | {
-        surface: "zoom";
-        mode: "resize-right";
-        pointerId: number;
-        anchorStartSec: number;
-        rangeStart: number;
-        rangeSpan: number;
-      }
+    | { mode: "move"; pointerId: number; offsetPct: number }
+    | { mode: "resize-left"; pointerId: number; anchorEndSec: number }
+    | { mode: "resize-right"; pointerId: number; anchorStartSec: number }
     | null
   >(null);
 
@@ -308,12 +268,6 @@ export function FavoriteSongClipScrubber({
     };
   }, [favSong.youtubeId, startFallbackPreview]);
 
-  // Keep zoomed trimmer window centered around the clip whenever not actively dragging on zoom track
-  useEffect(() => {
-    if (draggingRef.current?.surface === "zoom") return;
-    setZoomViewStart(computeCenteredZoomStart(clipStart, clipLength));
-  }, [clipStart, clipLength, computeCenteredZoomStart]);
-
   // Keep playhead clamped when clipStart moves while paused
   useEffect(() => {
     if (!isPreviewing) {
@@ -425,10 +379,7 @@ export function FavoriteSongClipScrubber({
     clientX: number,
     drag: NonNullable<typeof draggingRef.current>
   ): { clipStart: number; clipLength: number; seekTo: number } => {
-    const track =
-      drag.surface === "overview"
-        ? overviewTrackRef.current
-        : zoomTrackRef.current;
+    const track = trackRef.current;
     if (!track) {
       return { clipStart, clipLength, seekTo: clipStart };
     }
@@ -438,7 +389,7 @@ export function FavoriteSongClipScrubber({
     }
 
     const pointerPct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    const pointerSec = drag.rangeStart + pointerPct * drag.rangeSpan;
+    const pointerSec = pointerPct * durationSec;
 
     if (drag.mode === "resize-left") {
       const anchorEnd = Math.min(durationSec, Math.max(5, drag.anchorEndSec));
@@ -482,34 +433,23 @@ export function FavoriteSongClipScrubber({
       };
     }
 
-    const windowWidthPct = clipLength / drag.rangeSpan;
-    const rawStartSec =
-      drag.rangeStart + (pointerPct - drag.offsetPct) * drag.rangeSpan;
+    const rawStartSec = (pointerPct - drag.offsetPct) * durationSec;
     const clampedSec = roundHalf(
       Math.max(0, Math.min(maxStart, rawStartSec))
     );
-    if (windowWidthPct > 0) {
-      commitClipStart(clampedSec);
-    }
+    commitClipStart(clampedSec);
     return { clipStart: clampedSec, clipLength, seekTo: clampedSec };
   };
 
-  const handleSurfacePointerDown = (
-    surface: "overview" | "zoom",
-    e: React.PointerEvent<HTMLDivElement>
-  ) => {
-    const track =
-      surface === "overview" ? overviewTrackRef.current : zoomTrackRef.current;
+  const handleTrackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const track = trackRef.current;
     if (!track) return;
     const rect = track.getBoundingClientRect();
     if (rect.width <= 0) return;
 
-    const rangeStart = surface === "overview" ? 0 : zoomViewStart;
-    const rangeSpan = surface === "overview" ? durationSec : zoomSpan;
-
     const pointerPct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const windowLeftPct = (clipStart - rangeStart) / rangeSpan;
-    const windowWidthPct = clipLength / rangeSpan;
+    const windowLeftPct = clipStart / durationSec;
+    const windowWidthPct = clipLength / durationSec;
     const insideWindow =
       pointerPct >= windowLeftPct && pointerPct <= windowLeftPct + windowWidthPct;
 
@@ -518,12 +458,9 @@ export function FavoriteSongClipScrubber({
       : windowWidthPct / 2;
 
     const drag: NonNullable<typeof draggingRef.current> = {
-      surface,
       mode: "move",
       pointerId: e.pointerId,
       offsetPct,
-      rangeStart,
-      rangeSpan,
     };
     track.setPointerCapture(e.pointerId);
     draggingRef.current = drag;
@@ -536,26 +473,20 @@ export function FavoriteSongClipScrubber({
     e: React.PointerEvent<HTMLDivElement>
   ) => {
     e.stopPropagation();
-    const track = zoomTrackRef.current;
+    const track = trackRef.current;
     if (!track) return;
 
     const drag: NonNullable<typeof draggingRef.current> =
       side === "left"
         ? {
-            surface: "zoom",
             mode: "resize-left",
             pointerId: e.pointerId,
             anchorEndSec: roundHalf(clipStart + clipLength),
-            rangeStart: zoomViewStart,
-            rangeSpan: zoomSpan,
           }
         : {
-            surface: "zoom",
             mode: "resize-right",
             pointerId: e.pointerId,
             anchorStartSec: clipStart,
-            rangeStart: zoomViewStart,
-            rangeSpan: zoomSpan,
           };
 
     track.setPointerCapture(e.pointerId);
@@ -563,31 +494,21 @@ export function FavoriteSongClipScrubber({
     pauseForScrub();
   };
 
-  const handleSurfacePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleTrackPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = draggingRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     updateFromDrag(e.clientX, drag);
   };
 
-  const handleSurfacePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleTrackPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = draggingRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     const result = updateFromDrag(e.clientX, drag);
-    const wasZoom = drag.surface === "zoom";
     draggingRef.current = null;
     try {
-      const track =
-        drag.surface === "overview"
-          ? overviewTrackRef.current
-          : zoomTrackRef.current;
-      track?.releasePointerCapture(e.pointerId);
+      trackRef.current?.releasePointerCapture(e.pointerId);
     } catch {
       // Ignore
-    }
-    if (wasZoom) {
-      setZoomViewStart(
-        computeCenteredZoomStart(result.clipStart, result.clipLength)
-      );
     }
     handleReleaseSeek(result.seekTo);
   };
@@ -654,41 +575,21 @@ export function FavoriteSongClipScrubber({
     }
   };
 
-  const overviewLeftPct = useMemo(
+  const windowLeftPct = useMemo(
     () => (clipStart / durationSec) * 100,
     [clipStart, durationSec]
   );
-  const overviewWidthPct = useMemo(
+  const windowWidthPct = useMemo(
     () => Math.min(100, (clipLength / durationSec) * 100),
     [clipLength, durationSec]
   );
-
-  const zoomLeftPct = useMemo(
-    () => ((clipStart - zoomViewStart) / zoomSpan) * 100,
-    [clipStart, zoomViewStart, zoomSpan]
-  );
-  const zoomWidthPct = useMemo(
-    () => Math.min(100, (clipLength / zoomSpan) * 100),
-    [clipLength, zoomSpan]
-  );
-  const zoomPlayheadPct = useMemo(() => {
+  const playheadPct = useMemo(() => {
     const clamped = Math.max(
       clipStart,
       Math.min(clipStart + clipLength, playheadSec)
     );
-    return Math.max(0, Math.min(100, ((clamped - zoomViewStart) / zoomSpan) * 100));
-  }, [clipLength, clipStart, playheadSec, zoomSpan, zoomViewStart]);
-
-  const zoomWaveformBars = useMemo(() => {
-    const count = 48;
-    return Array.from({ length: count }, (_, idx) => {
-      const sec = zoomViewStart + ((idx + 0.5) / count) * zoomSpan;
-      return {
-        sec,
-        heightPct: waveformHeightAt(sec),
-      };
-    });
-  }, [zoomSpan, zoomViewStart]);
+    return Math.max(0, Math.min(100, (clamped / durationSec) * 100));
+  }, [clipLength, clipStart, durationSec, playheadSec]);
 
   const canPreview = Boolean(
     (favSong.youtubeId && !ytError) || favSong.previewUrl
@@ -767,141 +668,86 @@ export function FavoriteSongClipScrubber({
         </div>
       </div>
 
-      {/* Dual-Scale Instagram-style Scrubber: Full-Song Overview + Magnified Precision Trimmer */}
-      <div className="space-y-2.5">
-        {/* 1. Full-Song Overview Bar (jump anywhere in the song) */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[10px] font-semibold text-zinc-400">
-            <span>Full Song Jump</span>
-            <span className="font-telemetry">
-              0:00 – {formatTimestamp(durationSec)}
-            </span>
+      {/* Calm Single Stationary Waveform + Smooth 0.5s Slider */}
+      <div className="space-y-2">
+        <div
+          ref={trackRef}
+          onPointerDown={handleTrackPointerDown}
+          onPointerMove={handleTrackPointerMove}
+          onPointerUp={handleTrackPointerUp}
+          onPointerCancel={handleTrackPointerUp}
+          className="relative flex h-14 cursor-grab touch-none select-none items-center overflow-hidden rounded-xl border border-violet-500/30 bg-[#060713] px-1.5 shadow-inner active:cursor-grabbing"
+          role="group"
+          aria-label="Song clip scrubber and trim handles"
+        >
+          {/* Stationary waveform bars */}
+          <div className="relative z-0 flex h-full w-full items-center justify-between gap-[2px]">
+            {STATIC_WAVEFORM_BARS.map((heightPct, idx) => {
+              const barPct = ((idx + 0.5) / STATIC_WAVEFORM_BARS.length) * 100;
+              const inWindow =
+                barPct >= windowLeftPct &&
+                barPct <= windowLeftPct + windowWidthPct;
+              return (
+                <div
+                  key={idx}
+                  className={`flex-1 rounded-full ${
+                    inWindow
+                      ? "bg-gradient-to-t from-[#8B5CF6] via-[#6366F1] to-[#38BDF8]"
+                      : "bg-white/15"
+                  }`}
+                  style={{ height: `${heightPct}%` }}
+                />
+              );
+            })}
           </div>
-          <div
-            ref={overviewTrackRef}
-            onPointerDown={(e) => handleSurfacePointerDown("overview", e)}
-            onPointerMove={handleSurfacePointerMove}
-            onPointerUp={handleSurfacePointerUp}
-            onPointerCancel={handleSurfacePointerUp}
-            className="relative flex h-8 cursor-grab touch-none select-none items-center overflow-hidden rounded-lg border border-white/10 bg-[#070712] px-1 active:cursor-grabbing"
-            role="group"
-            aria-label="Full song timeline overview"
-          >
-            <div className="relative z-0 flex h-full w-full items-center justify-between gap-[2px]">
-              {OVERVIEW_BARS.map((heightPct, idx) => {
-                const barPct = ((idx + 0.5) / OVERVIEW_BARS.length) * 100;
-                const inWindow =
-                  barPct >= overviewLeftPct &&
-                  barPct <= overviewLeftPct + overviewWidthPct;
-                return (
-                  <div
-                    key={idx}
-                    className={`flex-1 rounded-full ${
-                      inWindow
-                        ? "bg-gradient-to-t from-[#8B5CF6] to-[#38BDF8]"
-                        : "bg-white/15"
-                    }`}
-                    style={{ height: `${Math.max(20, Math.round(heightPct * 0.78))}%` }}
-                  />
-                );
-              })}
-            </div>
-            <div
-              className="pointer-events-none absolute bottom-0.5 top-0.5 z-10 rounded border border-[#A78BFA] bg-[#8B5CF6]/20 shadow-[0_0_10px_rgba(139,92,246,0.4)]"
-              style={{
-                left: `${overviewLeftPct}%`,
-                width: `${Math.max(2, overviewWidthPct)}%`,
-              }}
-            />
-          </div>
-        </div>
 
-        {/* 2. Magnified Precision Trimmer (0.5s resolution + wide grab handles) */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[10px] font-semibold text-[#A5B4FC]">
-            <span>Precision Trim (0.5s)</span>
-            <span className="font-telemetry text-zinc-400">
-              {formatTimestamp(zoomViewStart, true)} –{" "}
-              {formatTimestamp(Math.min(durationSec, zoomViewStart + zoomSpan), true)}
-            </span>
-          </div>
+          {/* Highlighted glowing draggable + resizable selection window */}
           <div
-            ref={zoomTrackRef}
-            onPointerDown={(e) => handleSurfacePointerDown("zoom", e)}
-            onPointerMove={handleSurfacePointerMove}
-            onPointerUp={handleSurfacePointerUp}
-            onPointerCancel={handleSurfacePointerUp}
-            className="relative flex h-14 cursor-grab touch-none select-none items-center overflow-hidden rounded-xl border border-violet-500/35 bg-[#060713] px-1.5 shadow-inner active:cursor-grabbing"
-            role="group"
-            aria-label="Zoomed precision waveform trimmer"
+            className="pointer-events-none absolute bottom-1 top-1 z-10 rounded-lg border-2 border-[#A78BFA] bg-gradient-to-r from-[#8B5CF6]/25 to-[#3B82F6]/25 shadow-[0_0_18px_rgba(139,92,246,0.5)]"
+            style={{
+              left: `${windowLeftPct}%`,
+              width: `${Math.max(4, windowWidthPct)}%`,
+            }}
           >
-            {/* Magnified song waveform bars */}
-            <div className="relative z-0 flex h-full w-full items-center justify-between gap-[2px]">
-              {zoomWaveformBars.map((bar, idx) => {
-                const inWindow =
-                  bar.sec >= clipStart && bar.sec <= clipStart + clipLength;
-                return (
-                  <div
-                    key={idx}
-                    className={`flex-1 rounded-full ${
-                      inWindow
-                        ? "bg-gradient-to-t from-[#8B5CF6] via-[#6366F1] to-[#38BDF8]"
-                        : "bg-white/15"
-                    }`}
-                    style={{ height: `${bar.heightPct}%` }}
-                  />
-                );
-              })}
-            </div>
-
-            {/* Highlighted glowing draggable + resizable selection window */}
+            {/* Left trim handle */}
             <div
-              className="pointer-events-none absolute bottom-1 top-1 z-10 rounded-lg border-2 border-[#A78BFA] bg-gradient-to-r from-[#8B5CF6]/25 to-[#3B82F6]/25 shadow-[0_0_18px_rgba(139,92,246,0.5)]"
-              style={{
-                left: `${zoomLeftPct}%`,
-                width: `${Math.max(4, zoomWidthPct)}%`,
-              }}
+              role="slider"
+              aria-label="Trim clip start"
+              aria-valuemin={0}
+              aria-valuemax={maxStart}
+              aria-valuenow={clipStart}
+              onPointerDown={(e) => handleResizeHandlePointerDown("left", e)}
+              className="group/handle pointer-events-auto absolute -left-2 bottom-0 top-0 z-30 flex w-4 cursor-ew-resize touch-none items-center justify-center"
+              title="Drag to adjust exact clip start"
             >
-              {/* Left trim handle */}
-              <div
-                role="slider"
-                aria-label="Trim clip start"
-                aria-valuemin={0}
-                aria-valuemax={maxStart}
-                aria-valuenow={clipStart}
-                onPointerDown={(e) => handleResizeHandlePointerDown("left", e)}
-                className="group/handle pointer-events-auto absolute -left-2 bottom-0 top-0 z-30 flex w-4 cursor-ew-resize touch-none items-center justify-center"
-                title="Drag to adjust exact clip start"
-              >
-                <div className="h-6 w-1 rounded-full bg-white/95 shadow-[0_0_8px_rgba(255,255,255,0.65)] transition group-hover/handle:scale-y-110 group-hover/handle:bg-[#38BDF8]" />
-              </div>
-
-              {/* Right trim handle */}
-              <div
-                role="slider"
-                aria-label="Trim clip end"
-                aria-valuemin={5}
-                aria-valuemax={30}
-                aria-valuenow={clipLength}
-                onPointerDown={(e) => handleResizeHandlePointerDown("right", e)}
-                className="group/handle pointer-events-auto absolute -right-2 bottom-0 top-0 z-30 flex w-4 cursor-ew-resize touch-none items-center justify-center"
-                title="Drag to adjust exact stop point"
-              >
-                <div className="h-6 w-1 rounded-full bg-white/95 shadow-[0_0_8px_rgba(255,255,255,0.65)] transition group-hover/handle:scale-y-110 group-hover/handle:bg-[#38BDF8]" />
-              </div>
+              <div className="h-6 w-1 rounded-full bg-white/95 shadow-[0_0_8px_rgba(255,255,255,0.65)] transition group-hover/handle:scale-y-110 group-hover/handle:bg-[#38BDF8]" />
             </div>
 
-            {/* Live playback playhead inside zoomed window */}
-            {isPreviewing && (
-              <div
-                className="pointer-events-none absolute bottom-0.5 top-0.5 z-20 w-0.5 bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]"
-                style={{ left: `${zoomPlayheadPct}%` }}
-              />
-            )}
+            {/* Right trim handle */}
+            <div
+              role="slider"
+              aria-label="Trim clip end"
+              aria-valuemin={5}
+              aria-valuemax={30}
+              aria-valuenow={clipLength}
+              onPointerDown={(e) => handleResizeHandlePointerDown("right", e)}
+              className="group/handle pointer-events-auto absolute -right-2 bottom-0 top-0 z-30 flex w-4 cursor-ew-resize touch-none items-center justify-center"
+              title="Drag to adjust exact stop point"
+            >
+              <div className="h-6 w-1 rounded-full bg-white/95 shadow-[0_0_8px_rgba(255,255,255,0.65)] transition group-hover/handle:scale-y-110 group-hover/handle:bg-[#38BDF8]" />
+            </div>
           </div>
+
+          {/* Live playback playhead */}
+          {isPreviewing && (
+            <div
+              className="pointer-events-none absolute bottom-0.5 top-0.5 z-20 w-0.5 bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]"
+              style={{ left: `${playheadPct}%` }}
+            />
+          )}
         </div>
 
-        {/* 3. Smooth continuous 0.5s range slider */}
+        {/* Smooth continuous 0.5s range slider */}
         <div className="flex items-center gap-2.5">
           <span className="font-telemetry text-[10px] text-zinc-400">0:00</span>
           <input
